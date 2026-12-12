@@ -15,7 +15,7 @@ function rpWriteNames(value,names){
 function rpKind(a){return (a['일정구분']||a['과목·모임명']||a['학원'])?.select?.name||'';}
 function rpKindCategory(kind){const tagged=String(kind).match(/^(학원|교회|약속|기타) · .+$/);if(tagged)return tagged[1];if(['과학','바디PT','운동','수학','국어','영어','학원'].includes(kind))return '학원';if(/^(TEEN|교회)$/i.test(kind))return '교회';return kind==='약속'?'약속':'기타';}
 function rpCategory(a){if(a['일정구분'])return rpKindCategory(rpKind(a));const explicit=a['일정 분류']?.select?.name;if(['학원','교회','약속','기타'].includes(explicit))return explicit;return rpKindCategory(rpKind(a));}
-function rpCourse(a){const size=a['수강 회차']?.number,fee=a['묶음 원비']?.number;return {packSize:Number.isInteger(size)&&size>0&&size<=1000?size:null,fee:Number.isInteger(fee)&&fee>=0&&fee<=100000000?fee:null,paid:!!a['원비 납부']?.checkbox};}
+function rpCourse(a){const size=a['수강 회차']?.number,fee=a['묶음 원비']?.number,billIndex=a['청구 회차']?.number,billTotal=a['청구 총회차']?.number;return {packSize:Number.isInteger(size)&&size>0&&size<=1000?size:null,fee:Number.isInteger(fee)&&fee>=0&&fee<=100000000?fee:null,paid:!!a['원비 납부']?.checkbox,billIndex:Number.isInteger(billIndex)&&billIndex>0?billIndex:null,billTotal:Number.isInteger(billTotal)&&billTotal>0?billTotal:null};}
 function rpCourseProperties(input){return {'수강 회차':{number:input.packSize},'묶음 원비':{number:input.fee},'원비 납부':{checkbox:!!input.paid}};}
 function rpValidCourse(input){return Number.isInteger(input.packSize)&&input.packSize>0&&input.packSize<=1000&&Number.isInteger(input.fee)&&input.fee>=0&&input.fee<=100000000&&typeof input.paid==='boolean';}
 function rpKindLabel(kind){return String(kind||'').replace(/^(학원|교회|약속|기타) · /,'').replace(/^운동$/,'바디PT');}
@@ -36,6 +36,13 @@ function rpLessonRounds(items){
    if(x.category&&x.category!=='학원')continue;
    if(!regular(x)){labels.set(x.id,'클리닉');continue;}
    if(advances(x))used++;
+   if(kind==='과학'){
+    // A payment checkbox records an earlier invoice payment, never a round reset.
+    // Science rounds are set explicitly from the academy's invoice, not a fixed four-lesson pack.
+    if(x.billIndex&&x.billTotal&&x.billIndex<=x.billTotal){labels.set(x.id,x.billIndex+'/'+x.billTotal);}
+    else if(x.status==='예정'){labels.set(x.id,'회차 미확정');}
+    continue;
+   }
    const size=Number.isInteger(x.packSize)&&x.packSize>0?x.packSize:fallbackSize;if(!size)continue;
    if(x.status==='예정')labels.set(x.id,invalid?'기준 확인':(((used-before-1)%size+size)%size+1)+'/'+size);
   }
