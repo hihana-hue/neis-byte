@@ -38,7 +38,7 @@ function rpLessonRounds(items){
    if(advances(x))used++;
    if(kind==='과학'){
     // A payment checkbox only records settlement of previous charges; never use it to reset rounds.
-    // Science rounds are set explicitly from the academy invoice; an unbilled future session stays unconfirmed.
+    // Science invoice dates and total determine exact rounds; unbilled future sessions remain unconfirmed.
     if(x.billIndex&&x.billTotal&&x.billIndex<=x.billTotal){labels.set(x.id,x.billIndex+'/'+x.billTotal);}
     else if(x.status==='예정'){labels.set(x.id,'회차 미확정');}
     continue;
