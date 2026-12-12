@@ -13,7 +13,7 @@ x=await move('2026-10-29T18:00:00+09:00');assert.equal(x.originalStart,'2026-10-
 const unchanged=await move('2026-10-29T18:00:00+09:00');assert.equal(unchanged.title,'25일 보강');
 x=await move('2026-10-30T18:00:00+09:00');assert.equal(x.title,'25일 보강');
 const rows=[2,14,18].map(d=>({id:String(d),kind:'과학',status:'출석',start:`2026-10-${String(d).padStart(2,'0')}T19:00:00+09:00`}));
-rows.push({...x,status:'예정'}, {id:'next',kind:'과학',status:'예정',start:'2026-10-28T18:00:00+09:00'}, {id:'clinic',kind:'과학',subtype:'클리닉',status:'출석',start:'2026-10-22T19:00:00+09:00'});
-assert.equal(lessonRounds(rows).get(id),'4/4');assert.equal(lessonRounds(rows).get('next'),'1/4');
+rows.push({...x,status:'예정',billIndex:4,billTotal:5}, {id:'next',kind:'과학',status:'예정',start:'2026-10-28T18:00:00+09:00'}, {id:'clinic',kind:'과학',subtype:'클리닉',status:'출석',start:'2026-10-22T19:00:00+09:00'});
+assert.equal(lessonRounds(rows).get(id),'4/5');assert.equal(lessonRounds(rows).get('next'),'회차 미확정');
 console.log('PASS repeated makeup preserves original date, attendance, charge, history and round order');
 
