@@ -4,7 +4,7 @@ import {createWidgetDownload} from './widget-download.mjs?v=8';
 import {paintSubject} from './subject-palette.mjs?v=2';
 import {createSettings} from './settings-popup.mjs?v=6';
 import {createAcademy} from './main-academy.mjs?v=55-subject-first';
-import {groups,todayKey,rollingBounds,dayNumber,complete,active,visibleStatus} from './model.mjs?v=4';
+import {groups,todayKey,rollingBounds,dayNumber,complete,active,visibleStatus} from './model.mjs?v=3';
 const $=id=>document.getElementById(id), base=(window.RIVER_CONFIG?.apiBase||'').replace(/\/$/,'');
 let items=[], loaded=false, demo=false, selected='', token='', loading=false;
 const text=(tag,value,cls)=>{const el=document.createElement(tag);el.textContent=value;if(cls)el.className=cls;return el;};

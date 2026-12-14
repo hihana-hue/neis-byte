@@ -1,7 +1,7 @@
-export const visibleStatus=s=>['0.밀림-보류','1.검토전','2.검토중','3.픽-예정','시작전','진행 중','진행 2차','작성 완료','봉사완료','완료'].includes(s);
+export const visibleStatus=s=>['시작전','진행 중','진행 2차','작성 완료','봉사완료','완료'].includes(s);
 export const complete = s => ['완료', '봉사완료'].includes(s);
-export const active = s => ['2.검토중','진행 중', '진행 2차', '작성 완료'].includes(s);
-export const planned = s => ['0.밀림-보류','1.검토전','3.픽-예정','시작전'].includes(s);
+export const active = s => ['진행 중', '진행 2차', '작성 완료'].includes(s);
+export const planned = s => s === '시작전';
 export function todayKey(now = new Date()) {
   const parts = new Intl.DateTimeFormat('en-CA', { timeZone:'Asia/Seoul', year:'numeric', month:'2-digit', day:'2-digit' }).formatToParts(now);
   const get = type => parts.find(p=>p.type===type).value;
