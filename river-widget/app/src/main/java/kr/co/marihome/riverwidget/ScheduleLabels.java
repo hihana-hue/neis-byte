@@ -23,5 +23,6 @@ final class ScheduleLabels {
   if("학원".equals(group))return detail(title,kind,type,round,true);
   return kind==null?"":kind.trim();
  }
+ static String roundLabel(String value){if("회차 미확정".equals(value))return "미확정";return value!=null&&value.matches("[1-9][0-9]*/[1-9][0-9]*")?value:"";}
  private ScheduleLabels(){}
 }
