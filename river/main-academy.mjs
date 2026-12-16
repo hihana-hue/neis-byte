@@ -47,8 +47,9 @@ export function createAcademy(api,notify){
   $('academy-title-field').hidden=!editable||regular;$('academy-title').disabled=$('academy-title-field').hidden;$('academy-title').required=editable&&!regular;
   $('academy-new-kind-field').hidden=!adding||$('academy-kind').value!=='__new_academy';$('academy-new-kind').required=!$('academy-new-kind-field').hidden;$('academy-new-kind').disabled=$('academy-new-kind-field').hidden;
   $('academy-type-field').hidden=!regular||!editable;$('academy-type').disabled=$('academy-type-field').hidden;
-  $('academy-billing').hidden=!billing;$('academy-pack').disabled=!billing;$('academy-pack').required=billing;for(const id of ['academy-fee','academy-paid']){$(id).disabled=true;$(id).required=false;}
-  $('academy-course-settings').hidden=mode!=='status'||!regular;$('academy-course-summary').hidden=mode!=='status'||!regular;if(regular&&current)$('academy-course-summary').textContent=courseText(current);
+  // Invoice rounds and payment history are edited in Notion only, not in this web dialog.
+  $('academy-billing').hidden=true;$('academy-pack').disabled=true;$('academy-pack').required=false;for(const id of ['academy-fee','academy-paid']){$(id).disabled=true;$(id).required=false;}
+  $('academy-course-settings').hidden=true;$('academy-course-summary').hidden=true;
  }
  function open(action,x=null){if(busy)return;if(!connected){notify('먼저 학생코드를 연결해 주세요.');return;}current=x;mode=action;$('academy-error').textContent='';
   const regular=x&&category(x)==='학원';$('academy-dialog-title').textContent=action==='status'?(regular?'출석했나요?':'완료했나요?'):action==='next'?'다음 수업 등록':action==='change'?'일정 날짜 변경':action==='absent'?(regular?'결석으로 기록할까요?':'취소로 기록할까요?'):action==='course'?'수강 회차 설정':'일정 등록';
@@ -73,11 +74,11 @@ export function createAcademy(api,notify){
   try{const d=await api('/academy');if(!connected||epoch!==connectionEpoch)return;if(!Array.isArray(d.items)||!Array.isArray(d.kinds))throw Error('노션 일정구분을 확인하지 못했어요.');rows=d.items;updateKinds(d.kinds);render();open('add');}
   catch(e){notify('노션 최신 일정구분을 불러오지 못했어요. '+e.message);}
   finally{opening=false;$('academy-add').disabled=false;}
- };$('academy-cancel').onclick=()=>$('academy-dialog').close();$('academy-dialog').addEventListener('cancel',e=>{if(busy)e.preventDefault();});$('academy-change').onclick=()=>open('change',current);$('academy-absent').onclick=()=>open('absent',current);$('academy-course-settings').onclick=()=>open('course',current);
+ };$('academy-cancel').onclick=()=>$('academy-dialog').close();$('academy-dialog').addEventListener('cancel',e=>{if(busy)e.preventDefault();});$('academy-change').onclick=()=>open('change',current);$('academy-absent').onclick=()=>open('absent',current);
  $('academy-attend').onclick=()=>{if(!current)return;return persist('/academy/'+encodeURIComponent(current.id),{action:'attendance',status:category(current)==='학원'?'출석':'완료',charge:false,updated:current.updated},d=>{if(category(d.item)==='학원'){notify('출석을 기록했어요.');open('next',d.item);}else{$('academy-dialog').close();notify('완료로 기록했어요.');}});};
  $('academy-form').onsubmit=async e=>{e.preventDefault();if(busy||mode==='status')return;try{
    let start;if(['add','change','next'].includes(mode))start=toStart($('academy-date').value);
-   const subtype=$('academy-type').value,settings={};if(!$('academy-billing').hidden){settings.packSize=Number($('academy-pack').value);if(!Number.isInteger(settings.packSize)||settings.packSize<1||settings.packSize>1000)throw Error('수강 회차를 입력해 주세요.');}
+   const subtype=$('academy-type').value,settings={}; // No round/fee fields are submitted from the web UI.
    const regular=mode==='next'||$('academy-kind').value==='__new_academy'||scheduleCategory(selectedKind())==='학원',title=regular?kindLabel(mode==='next'?current.kind:selectedKind())+' '+subtype:$('academy-title').value.trim();
    if(['add','next'].includes(mode)&&!regular&&!title)throw Error('일정명을 입력해 주세요.');if(mode==='add'&&$('academy-kind').value==='__new_academy'&&!$('academy-new-kind').value.trim())throw Error('학원 이름을 입력해 주세요.');
    const body=mode==='add'?{schemaVersion:3,kind:selectedKind(),title,start,subtype,note:'',...settings}:mode==='next'?{schemaVersion:3,action:'attendanceNext',nextStart:start,nextSubtype:subtype,title,updated:current.updated,...settings}:mode==='course'?{schemaVersion:3,action:'courseSettings',updated:current.updated,...settings}:mode==='change'?{action:'reschedule',start,updated:current.updated}:{action:'attendance',status:category(current)==='학원'?'결석':'취소',charge:!$('academy-charge-field').hidden&&$('academy-charge').checked,updated:current.updated};
