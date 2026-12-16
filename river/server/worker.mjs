@@ -38,7 +38,7 @@ function rpLessonRounds(items){
    if(advances(x))used++;
    if(kind==='과학'){
     // A payment checkbox only records settlement of previous charges; never use it to reset rounds.
-    // Science invoice dates and total determine exact rounds; unbilled future sessions remain unconfirmed.
+    // Science: Notion invoice dates + total define rounds; a missing invoice is never guessed by payment date.
     if(x.billIndex&&x.billTotal&&x.billIndex<=x.billTotal){labels.set(x.id,x.billIndex+'/'+x.billTotal);}
     else if(x.status==='예정'){labels.set(x.id,'회차 미확정');}
     continue;
