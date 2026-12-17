@@ -23,7 +23,7 @@ export function lessonRounds(items){
    if(!regular(x)){labels.set(x.id,'클리닉');continue;}
    if(advances(x))used++;
    if(kind==='과학'){
-    if(x.billIndex&&x.billTotal&&x.billIndex<=x.billTotal)labels.set(x.id,x.billIndex+'/'+x.billTotal);
+    if(x.billIndex)labels.set(x.id,x.billTotal&&x.billIndex<=x.billTotal?x.billIndex+'/'+x.billTotal:x.billIndex+'회');
     else if(x.status==='예정')labels.set(x.id,'회차 미확정');
     continue;
    }
