@@ -37,7 +37,7 @@ function rpLessonRounds(items){
    if(!regular(x)){labels.set(x.id,'클리닉');continue;}
    if(advances(x))used++;
    if(kind==='과학'){
-    // A checked round anchor is session 1 of a new invoice period, independent of payment date.
+    // The checked round anchor, not tuition payment, marks lesson 1 of a new billing period.
     // Each later attended/charged or scheduled regular lesson advances the period counter.
     if(x.roundAnchor&&advances(x)){scienceAnchor=true;scienceCount=0;}
     if(scienceAnchor){
