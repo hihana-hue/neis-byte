@@ -17,14 +17,22 @@ export function lessonRounds(items){
   const fallbackSize=packSize[kind],anchors=rows.filter(x=>x.roundAnchor&&(!x.category||x.category==='학원'));
   const invalid=anchors.length>1||(anchors.length===1&&(!advances(anchors[0])||!(anchors[0].originalStart||anchors[0].start)));
   const before=anchors.length===1?rows.slice(0,rows.indexOf(anchors[0])).filter(advances).length:0;
-  let used=0;
+  let used=0,scienceCount=0,scienceAnchor=false;
   for(const x of rows){
    if(x.category&&x.category!=='학원')continue;
    if(!regular(x)){labels.set(x.id,'클리닉');continue;}
    if(advances(x))used++;
    if(kind==='과학'){
-    if(x.billIndex)labels.set(x.id,x.billTotal&&x.billIndex<=x.billTotal?x.billIndex+'/'+x.billTotal:x.billIndex+'회');
-    else if(x.status==='예정')labels.set(x.id,'회차 미확정');
+    // A checked round anchor is session 1 of a new invoice period, independent of payment date.
+    // Each later attended/charged or scheduled regular lesson advances the period counter.
+    if(x.roundAnchor&&advances(x)){scienceAnchor=true;scienceCount=0;}
+    if(scienceAnchor){
+     if(advances(x))scienceCount++;
+     const total=Number.isInteger(x.billTotal)&&x.billTotal>0?x.billTotal:null;
+     if(advances(x))labels.set(x.id,total&&scienceCount<=total?scienceCount+'/'+total:scienceCount+'회');
+    }else if(x.billIndex){
+     labels.set(x.id,x.billTotal&&x.billIndex<=x.billTotal?x.billIndex+'/'+x.billTotal:x.billIndex+'회');
+    }else if(x.status==='예정'){labels.set(x.id,'회차 미확정');}
     continue;
    }
    const size=Number.isInteger(x.packSize)&&x.packSize>0?x.packSize:fallbackSize;if(!size)continue;
