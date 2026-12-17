@@ -23,6 +23,11 @@ final class ScheduleLabels {
   if("학원".equals(group))return detail(title,kind,type,round,true);
   return kind==null?"":kind.trim();
  }
- static String roundLabel(String value){if("회차 미확정".equals(value))return "미확정";return value!=null&&value.matches("[1-9][0-9]*/[1-9][0-9]*")?value:"";}
+ static String roundLabel(String value){if("회차 미확정".equals(value))return "미확정";return value!=null&&value.matches("[1-9][0-9]*(/[1-9][0-9]*|회)")?value:"";}
+ static String invoiceRound(String kind,String serverRound,int billIndex,int billTotal){
+  String result=roundLabel(serverRound);
+  if("과학".equals(subject(kind))&&billIndex>0&&(result.isEmpty()||"미확정".equals(result))){return billTotal>=billIndex?billIndex+"/"+billTotal:billIndex+"회";}
+  return result;
+ }
  private ScheduleLabels(){}
 }
