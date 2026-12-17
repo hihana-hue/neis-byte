@@ -39,7 +39,7 @@ function rpLessonRounds(items){
    if(kind==='과학'){
     // A payment checkbox only records settlement of previous charges; never use it to reset rounds.
     // Science: Notion invoice dates + total define rounds; a missing invoice is never guessed by payment date.
-    if(x.billIndex&&x.billTotal&&x.billIndex<=x.billTotal){labels.set(x.id,x.billIndex+'/'+x.billTotal);}
+    if(x.billIndex){labels.set(x.id,x.billTotal&&x.billIndex<=x.billTotal?x.billIndex+'/'+x.billTotal:x.billIndex+'회');}
     else if(x.status==='예정'){labels.set(x.id,'회차 미확정');}
     continue;
    }
