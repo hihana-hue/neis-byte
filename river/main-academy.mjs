@@ -1,7 +1,7 @@
 import {mountPicker} from './compact-picker.mjs?v=1';
 import {mountAcademyCalendar} from './academy-calendar.mjs?v=4';
 import {weekday} from './date-weekday.mjs?v=1';
-import {toStart,localInput,lessonRounds,scheduleCategory,scheduleKindLabel,scheduleTitle} from './academy-model.mjs?v=8';
+import {toStart,localInput,scheduleCategory,scheduleKindLabel,scheduleTitle} from './academy-model.mjs?v=8';
 export function createAcademy(api,notify){
  const $=id=>document.getElementById(id),el=(tag,value,cls)=>{const e=document.createElement(tag);e.textContent=value;if(cls)e.className=cls;return e;};
  mountPicker($('academy-kind'),{title:'일정구분 선택'});mountPicker($('academy-type'),{title:'수업 구분 선택'});
@@ -23,12 +23,12 @@ export function createAcademy(api,notify){
  const label=s=>!s?'날짜 미정':s.length===10?new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',month:'numeric',day:'numeric',weekday:'short'}).format(new Date(s))+' · 시간 미정':new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',month:'numeric',day:'numeric',weekday:'short',hour:'numeric',minute:'2-digit'}).format(new Date(s));
  const seoulDay=value=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(value));
  function render(){
-  $('academy-rows').replaceChildren();categoryFilter.hidden=!connected;const rounds=lessonRounds(rows);
+  $('academy-rows').replaceChildren();categoryFilter.hidden=!connected;
   const pending=rows.filter(x=>x.status==='예정'&&(categoryFilter.value==='__all'||x.kind===categoryFilter.value)).sort((a,b)=>(a.start||'9999').localeCompare(b.start||'9999'));
   if(connected&&!pending.length)$('academy-rows').append(el('span','예정된 개인 일정 없음','academy-empty'));
   moreButton.hidden=!connected||pending.length<=4;moreButton.textContent=expanded?'접기':'more...';moreButton.setAttribute('aria-expanded',String(expanded));moreButton.disabled=busy;
   for(const x of (expanded?pending:pending.slice(0,4))){const b=el('button','','academy-line');b.type='button';const attention=!!x.start&&Number.isFinite(Date.parse(x.start))&&seoulDay(x.start)<=seoulDay(Date.now());b.classList.toggle('academy-today',attention);b.disabled=busy;b.setAttribute('aria-label',name(x)+' '+label(x.start)+' 일정 확인');if(attention)b.append(el('span','🔥','personal-flame'));
-   b.append(icon(kindLabel(x.kind)),el('strong',name(x)),el('span',rounds.get(x.id)==='클리닉'?'(클)':(rounds.get(x.id)||''),'academy-round'),el('span',label(x.start),'academy-time'));if(x.originalStart&&category(x)==='학원'&&seoulDay(x.originalStart)!==seoulDay(x.start)){const note=el('small','원 수업 : '+label(x.originalStart));note.style.display='block';b.querySelector('.academy-time').append(note);}b.onclick=()=>open('status',x);$('academy-rows').append(b);}
+   b.append(icon(kindLabel(x.kind)),el('strong',name(x)),el('span',x.round==='클리닉'?'(클)':(x.round||''),'academy-round'),el('span',label(x.start),'academy-time'));if(x.originalStart&&category(x)==='학원'&&seoulDay(x.originalStart)!==seoulDay(x.start)){const note=el('small','원 수업 : '+label(x.originalStart));note.style.display='block';b.querySelector('.academy-time').append(note);}b.onclick=()=>open('status',x);$('academy-rows').append(b);}
  }
  function updateKinds(kinds){
   const select=$('academy-kind'),previous=select.value,filterValue=categoryFilter.value,values=[...new Set((Array.isArray(kinds)?kinds:rows.map(x=>x.kind)).filter(Boolean))];
@@ -56,7 +56,7 @@ export function createAcademy(api,notify){
   $('academy-charge-field').hidden=action!=='absent'||!regular||['클리닉','연습'].includes(x?.subtype);$('academy-charge').checked=false;$('academy-save').textContent=action==='add'||action==='next'?'저장':'확인';configure();if(!$('academy-dialog').open)$('academy-dialog').showModal();
  }
  async function persist(path,body,success){if(busy)return;busy=true;$('academy-error').textContent='';for(const id of ['academy-save','academy-cancel','academy-attend','academy-change','academy-absent'])$(id).disabled=true;render();
-  try{const d=await api(path,{method:mode==='add'?'POST':'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});if(!d.ok||!d.item)throw Error('저장 결과를 확인하지 못했어요.');rows=rows.filter(x=>x.id!==d.item.id&&x.id!==d.next?.id);rows.push(d.item);if(d.next)rows.push(d.next);busy=false;success(d);}catch(err){$('academy-error').textContent=err.message;notify('저장하지 못했어요. '+err.message);}finally{busy=false;for(const id of ['academy-save','academy-cancel','academy-attend','academy-change','academy-absent'])$(id).disabled=false;render();}
+  try{const d=await api(path,{method:mode==='add'?'POST':'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});if(!d.ok||!d.item)throw Error('저장 결과를 확인하지 못했어요.');rows=rows.filter(x=>x.id!==d.item.id&&x.id!==d.next?.id);rows.push(d.item);if(d.next)rows.push(d.next);try{const fresh=await api('/academy');if(Array.isArray(fresh.items)){rows=fresh.items;updateKinds(fresh.kinds);d.item=rows.find(x=>x.id===d.item.id)||d.item;if(d.next)d.next=rows.find(x=>x.id===d.next.id)||d.next;}}catch{notify('저장됐어요. 회차는 새로고침 후 확인해 주세요.');}busy=false;success(d);}catch(err){$('academy-error').textContent=err.message;notify('저장하지 못했어요. '+err.message);}finally{busy=false;for(const id of ['academy-save','academy-cancel','academy-attend','academy-change','academy-absent'])$(id).disabled=false;render();}
  }
  $('academy-kind').onchange=configure;$('academy-type').onchange=configure;
  $('academy-add').onclick=async()=>{

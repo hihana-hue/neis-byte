@@ -313,6 +313,7 @@ async function rpFetch(request,env){
    if(path==='/academy'&&request.method==='GET'){
     const pages=[];let cursor;do{const d=await notion('data_sources/'+ds+'/query','POST',{page_size:100,...(cursor?{start_cursor:cursor}:{})});pages.push(...d.results);cursor=d.has_more?d.next_cursor:null;}while(cursor);
     const items=pages.filter(p=>p.object==='page'&&!p.in_trash&&!p.archived).map(lesson);
+    const rounds=rpLessonRounds(items);for(const item of items)item.round=rounds.get(item.id)||'';
     let kinds=[...new Set(items.map(x=>x.kind).filter(Boolean))];try{const source=await notion('data_sources/'+ds);kinds=(source.properties?.['학원']?.select?.options||[]).map(x=>x.name);}catch{}
     return reply({items,kinds});
    }

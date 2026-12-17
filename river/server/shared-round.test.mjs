@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+import {webcrypto} from 'node:crypto';
+import worker from './worker.mjs';
+if(!globalThis.crypto)globalThis.crypto=webcrypto;
+const ds='aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
+const page=(id,kind,date,status,extra={})=>({id,object:'page',properties:{수업명:{title:[{plain_text:kind}]},학원:{select:{name:kind}},수업일시:{date:{start:date+'T18:00:00+09:00'}},출결:{select:{name:status}},'수업 구분':{select:{name:'수업'}},...extra}});
+const pages=[page('one','과학','2026-12-06','출석',{'회차 기준':{checkbox:true}}),page('two','과학','2026-12-13','출석'),page('three','과학','2026-12-20','예정'),page('pt','바디PT','2026-12-21','예정'),page('clinic','과학','2026-12-22','예정',{'수업 구분':{select:{name:'클리닉'}}})];
+globalThis.fetch=async(url,opts={})=>{const path=String(url).split('/v1/')[1];if(path==='data_sources/'+ds+'/query')return Response.json({results:pages,has_more:false});if(path==='data_sources/'+ds)return Response.json({properties:{학원:{select:{options:[{name:'과학'},{name:'바디PT'}]}}}});throw Error('Unexpected Notion request '+path);};
+const res=await worker.fetch(new Request('https://api.test/academy',{headers:{Authorization:'Bearer admin'}}),{NOTION_TOKEN:'test',RIVER_ACCESS_KEY:'admin',SCHOOL_DATA_SOURCE_ID:'school',ACADEMY_DATA_SOURCE_ID:ds});assert.equal(res.status,200);const web=(await res.json()).items;
+const ctx=vm.createContext({URL,rpSubjectColors:async()=>({}),rpHash:async()=> 'id',rpJson:async()=>({scope:'widget:read'}),rpPages:async(env,id)=>id===ds?pages:[]});
+vm.runInContext(fs.readFileSync(new URL('./worker.mjs',import.meta.url),'utf8').split('function rpPushError')[0]+';this.route=rpWidgetRoute;',ctx);
+const feed=await ctx.route({url:'https://api.test/widget/feed',method:'GET',headers:{get:()=> 'Bearer '+'a'.repeat(43)}},{RIVER_KV:{},NOTION_TOKEN:'test',SCHOOL_DATA_SOURCE_ID:'school',ACADEMY_DATA_SOURCE_ID:ds},x=>x);
+for(const item of feed.academy)assert.equal(item.round,web.find(x=>x.id===item.id).round,item.id);
+assert.equal(web.find(x=>x.id==='three').round,'3회');assert.equal(feed.academy.find(x=>x.id==='three').round,'3회');assert.equal(web.find(x=>x.id==='clinic').round,'클리닉');
+console.log('PASS web API and widget feed return identical server rounds including science 3회, PT and clinic');
