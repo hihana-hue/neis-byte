@@ -31,7 +31,7 @@ const sheets = {
   '계정': makeSheet([['핀번호', '이름', '역할', '학생ID', '사용'], ['987654', '선생님', '선생님', '', true], ['1234', '테스트학생', '학생', 'S01', true], ['', '', '', '', false]]),
   '학생': makeSheet([['학생ID', '이름', '학년', '학교', '메모'], ['S01', '테스트학생', '고3', '', '']]),
   '일정': makeSheet([['학생ID', '수업날짜', '시작시간', '메모'], ['S01', '2099-01-05', '19:00', ''], ['S01', '2000-01-01', '19:00', ''], ['S01', '2099-01-02', '18:30', '']]),
-  '책': makeSheet([['책ID', '과목ID', '과목명', '책이름', '비고', '진도율 목차 수'], ['B001', 'SUB1', '확률과 통계', '자이스토리', '', 2]]),
+  '책': makeSheet([['책ID', '과목ID', '과목명', '책이름', '비고', '진도율 목차 수', '표지'], ['B001', 'SUB1', '확률과 통계', '자이스토리', '', 2, 'B001.jpg']]),
   '목차': makeSheet([['책ID', '순번', '대단원', '항목코드', '항목명', '진도율 포함'], ['B001', 2, 'Ⅰ', 'B', '중복조합', true], ['B001', 1, 'Ⅰ', 'A', '여러 가지 순열', true], ['B001', 3, 'S', 'M1', '1회 모의고사', false], ['', '', '', '', '', false]]),
   '수강책': makeSheet([['학생ID', '책ID', '상태', '시작일'], ['S01', 'B001', '진행', '']]),
   '진도기록': makeSheet([['기록ID', '날짜', '학생ID', '책ID', '항목코드', '메모', '단원끝']]),
@@ -79,6 +79,7 @@ let home = call({action: 'home', token: student.token});
 assert.deepEqual(home.view.next, {date: '2099-01-02', time: '18:30', memo: ''});
 assert.deepEqual(home.view.books[0].units.map(u => u.code), ['A', 'B', 'M1']);
 assert.equal(home.view.books[0].rate, 0);
+assert.equal(home.view.books[0].cover, 'B001.jpg');
 assert.equal(home.view.taskRate, null);
 
 // 진도 기록: A는 단원 끝, B는 메모만. 모의고사는 진도율에서 빠짐
@@ -101,6 +102,15 @@ assert.notEqual(t1.id, t2.id);
 assert.equal(r.view.pendingTasks.length, 0);
 assert.equal(r.view.taskRate.rate, 0.75);
 assert.deepEqual(r.view.recentTaskTexts, ['오답노트', '자이 A 유형 1~5']);
+
+// 고치기: 과제 날짜·내용, 진도 메모·완료
+r = call({action: 'updateTask', token: teacher, studentId: 'S01', id: t1.id, date: '2026-01-05', text: '고친 과제'});
+assert.equal(r.ok, true, r.error);
+assert.deepEqual([r.view.tasks.find(t => t.id === t1.id).date, r.view.tasks.find(t => t.id === t1.id).text], ['2026-01-05', '고친 과제']);
+const logB = r.view.books[0].units.find(u => u.code === 'B').logs[0];
+r = call({action: 'updateProgress', token: teacher, studentId: 'S01', id: logB.id, memo: '끝냄', done: true});
+assert.equal(r.view.books[0].rate, 1);
+assert.equal(call({action: 'updateTask', token: student.token, studentId: 'S01', id: t1.id, text: 'x'}).ok, false);
 
 // 지우기
 r = call({action: 'deleteTask', token: teacher, studentId: 'S01', id: t2.id});

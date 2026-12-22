@@ -36,8 +36,10 @@ const ACTIONS_ = {
   home: req => home_(req),
   student: req => studentAction_(req),
   saveProgress: req => saveProgress_(req),
+  updateProgress: req => updateProgress_(req),
   deleteProgress: req => deleteRecord_(req, '진도기록', '기록ID'),
   addTask: req => addTask_(req),
+  updateTask: req => updateTask_(req),
   checkTasks: req => checkTasks_(req),
   deleteTask: req => deleteRecord_(req, '과제', '과제ID'),
 };
@@ -169,6 +171,7 @@ function studentView_(db, sid) {
       });
     return {
       id: bookId, title: str_(book['책이름']), subject: str_(book['과목명']), status: str_(e['상태']),
+      cover: str_(book['표지']),
       units: units, rate: progressRate_(units),
     };
   });
@@ -196,6 +199,7 @@ function studentView_(db, sid) {
     },
     currentTasks: {date: lastTaskDate, items: tasks.filter(t => t.date === lastTaskDate)},
     pendingTasks: tasks.filter(t => t.state === '미검사'),
+    tasks: tasks,
     taskRate: taskRate_(tasks),
     recentTaskTexts: recentTexts_(tasks, 8),
     books: books,
@@ -240,6 +244,32 @@ function addTask_(req) {
   });
 }
 
+function updateProgress_(req) {
+  teacher_(req);
+  const sid = String(req.studentId || '');
+  const date = validDate_(req.date);
+  return withLock_(() => {
+    const row = rows_('진도기록').find(r => str_(r['기록ID']) === String(req.id) && str_(r['학생ID']) === sid);
+    if (!row) throw new Error('고칠 기록을 찾을 수 없습니다.');
+    setCells_('진도기록', row._row, Object.assign({'메모': clip_(req.memo, 200), '단원끝': req.done === true}, date ? {'날짜': date} : {}));
+    return {view: studentView_(db_(), sid)};
+  });
+}
+
+function updateTask_(req) {
+  teacher_(req);
+  const sid = String(req.studentId || '');
+  const text = clip_(req.text, 300);
+  if (!text) throw new Error('과제 내용을 적어 주세요.');
+  const date = validDate_(req.date);
+  return withLock_(() => {
+    const row = rows_('과제').find(r => str_(r['과제ID']) === String(req.id) && str_(r['학생ID']) === sid);
+    if (!row) throw new Error('고칠 과제를 찾을 수 없습니다.');
+    setCells_('과제', row._row, Object.assign({'과제 내용': text}, date ? {'낸 날짜': date} : {}));
+    return {view: studentView_(db_(), sid)};
+  });
+}
+
 function checkTasks_(req) {
   teacher_(req);
   const sid = String(req.studentId || '');
@@ -253,8 +283,7 @@ function checkTasks_(req) {
       if (TASK_STATES_.indexOf(it.state) < 0) throw new Error('검사 결과가 올바르지 않습니다.');
       const row = rows.find(r => str_(r['과제ID']) === String(it.id) && str_(r['학생ID']) === sid);
       if (!row) throw new Error('과제를 찾을 수 없습니다.');
-      sh.getRange(row._row, head.indexOf('상태') + 1).setValue(it.state);
-      sh.getRange(row._row, head.indexOf('검사일') + 1).setValue(it.state === '미검사' ? '' : today);
+      setCells_('과제', row._row, {'상태': it.state, '검사일': it.state === '미검사' ? '' : today}, sh, head);
     });
     return {view: studentView_(db_(), sid)};
   });
@@ -349,6 +378,16 @@ function appendRows_(name, objects) {
 function newId_(prefix) {
   // 같은 순간에 두 번 저장돼도 겹치지 않게 시간 뒤에 무작위 글자를 붙입니다.
   return prefix + Date.now().toString(36) + Utilities.getUuid().replace(/-/g, '').slice(0, 6);
+}
+
+function setCells_(name, rowNo, values, sh, head) {
+  sh = sh || sheet_(name);
+  head = head || headers_(sh);
+  Object.keys(values).forEach(h => {
+    const col = head.indexOf(h);
+    if (col < 0) throw new Error(name + ' 탭에 ' + h + ' 칸이 없습니다.');
+    sh.getRange(rowNo, col + 1).setValue(values[h]);
+  });
 }
 
 function withLock_(fn) {

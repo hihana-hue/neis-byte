@@ -1,3 +1,4 @@
+/* 열공노트 화면 스타일 */
 :root {
   --bg: #eef1f5;
   --card: #ffffff;
@@ -135,3 +136,31 @@ textarea.text { min-height: 64px; resize: vertical; }
 .savebar { position: sticky; bottom: 0; padding: 8px 0; background: linear-gradient(transparent, var(--bg) 30%); display: flex; gap: var(--gap); justify-content: flex-end; }
 
 .toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 8px 14px; border-radius: 8px; font-size: .9rem; z-index: 20; max-width: 90vw; }
+
+/* HOME */
+.today { font-size: .9rem; font-weight: 700; color: var(--sub); margin: 0 0 8px; }
+.course { display: flex; gap: 12px; align-items: center; padding: 4px 0; }
+.course + .course { border-top: 1px solid var(--line); padding-top: 8px; margin-top: 4px; }
+.cover { width: 64px; height: 86px; flex: none; object-fit: cover; border-radius: 6px; border: 1px solid var(--line); background: var(--brand-soft); }
+.cover.empty { word-break: keep-all; display: flex; align-items: center; justify-content: center; text-align: center; padding: 4px; font-size: .78rem; font-weight: 700; color: var(--brand); line-height: 1.3; }
+.course-title { font-size: 1.15rem; font-weight: 700; line-height: 1.3; }
+.next { margin-top: 8px; padding-top: 6px; border-top: 1px solid var(--line); color: var(--sub); }
+.next b { color: var(--ink); }
+.donut-wrap { display: flex; align-items: center; gap: 18px; }
+.donut { width: 128px; height: 128px; flex: none; }
+.donut circle title { pointer-events: auto; }
+.donut-num { font-size: 17px; font-weight: 700; fill: var(--ink); }
+.legend { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+.legend b { margin-left: 2px; }
+
+/* 선생님 */
+.help { margin: 0 0 8px; padding: 7px 10px; border-radius: 8px; background: var(--brand-soft); color: var(--ink); font-size: .84rem; line-height: 1.5; }
+.count { display: inline-block; min-width: 18px; padding: 0 5px; border-radius: 9px; background: var(--bad); color: #fff; font-size: .74rem; line-height: 18px; }
+.log { display: flex; flex-wrap: wrap; gap: 4px; align-items: baseline; border: 0; background: none; padding: 1px 0; color: var(--sub); font-size: .84rem; text-align: left; cursor: pointer; }
+.log:hover span:not(.tag) { color: var(--ink); }
+.log .pen { opacity: .55; }
+.unit .edit { flex-wrap: wrap; }
+input.date { width: auto; min-height: 32px; padding: 3px 6px; }
+.edit-task { grid-template-columns: 1fr; }
+.savebar label { display: flex; align-items: center; gap: 4px; margin-right: auto; }
