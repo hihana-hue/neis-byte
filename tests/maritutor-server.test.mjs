@@ -29,7 +29,8 @@ function makeSheet(rows) {
 
 const sheets = {
   '계정': makeSheet([['핀번호', '이름', '역할', '학생ID', '사용'], ['987654', '선생님', '선생님', '', true], ['1234', '테스트학생', '학생', 'S01', true], ['', '', '', '', false]]),
-  '학생': makeSheet([['학생ID', '이름', '학년', '학교', '메모'], ['S01', '테스트학생', '고3', '', '']]),
+  '학생': makeSheet([['학생ID', '이름', '학년', '학교', '메모', '회차시작일'], ['S01', '테스트학생', '고3', '', '', '']]),
+  '출석': makeSheet([['출석ID', '날짜', '학생ID', '메모']]),
   '일정': makeSheet([['학생ID', '수업날짜', '시작시간', '메모'], ['S01', '2099-01-05', '19:00', ''], ['S01', '2000-01-01', '19:00', ''], ['S01', '2099-01-02', '18:30', '']]),
   '책': makeSheet([['책ID', '과목ID', '과목명', '책이름', '비고', '진도율 목차 수', '표지'], ['B001', 'SUB1', '확률과 통계', '자이스토리', '', 2, 'B001.jpg']]),
   '목차': makeSheet([['책ID', '순번', '대단원', '항목코드', '항목명', '진도율 포함'], ['B001', 2, 'Ⅰ', 'B', '중복조합', true], ['B001', 1, 'Ⅰ', 'A', '여러 가지 순열', true], ['B001', 3, 'S', 'M1', '1회 모의고사', false], ['', '', '', '', '', false]]),
@@ -116,11 +117,22 @@ assert.equal(call({action: 'updateTask', token: student.token, studentId: 'S01',
 r = call({action: 'deleteTask', token: teacher, studentId: 'S01', id: t2.id});
 assert.equal(r.view.taskRate.rate, 1);
 
-// 출석: 진도·과제가 있는 날(오늘까지)을 수업한 날로 셈, 8회 단위
-const att = call({action: 'student', token: teacher, studentId: 'S01'}).view;
-assert.equal(att.attendance.count, 2);
-assert.equal(att.attendance.pos, 2);
+// 출석: 과제를 내도 출석 체크를 안 하면 출석이 아님
+let att = call({action: 'student', token: teacher, studentId: 'S01'}).view;
+assert.equal(att.attendance.count, 0);
 assert.deepEqual(att.history.map(h => h.date), [att.today, '2026-01-05']);
+for (const d of ['2026-01-05', '2026-01-12', '2026-01-12']) call({action: 'setAttendance', token: teacher, studentId: 'S01', date: d, present: true});
+att = call({action: 'student', token: teacher, studentId: 'S01'}).view;
+assert.equal(att.attendance.count, 2, '같은 날 두 번 눌러도 1회');
+assert.equal(att.attendance.pos, 2);
+att = call({action: 'setAttendance', token: teacher, studentId: 'S01', date: '2026-01-05', present: false}).view;
+assert.deepEqual(att.attendedDates, ['2026-01-12']);
+call({action: 'setAttendance', token: teacher, studentId: 'S01', date: '2026-01-05', present: true});
+att = call({action: 'startCycle', token: teacher, studentId: 'S01', date: '2026-01-12'}).view;
+assert.equal(att.cycleStart, '2026-01-12');
+assert.equal(att.attendance.count, 1, '회차시작일부터 다시 셈');
+assert.equal(call({action: 'setAttendance', token: student.token, studentId: 'S01', date: '2026-01-05', present: true}).ok, false);
+assert.equal(call({action: 'home', token: teacher}).students[0].attendance.pos, 1);
 assert.equal(context.attendance_(Array.from({length: 9}, (_, i) => 'd' + i), 8).pos, 1);
 assert.equal(context.attendance_(Array.from({length: 9}, (_, i) => 'd' + i), 8).round, 2);
 assert.equal(context.attendance_(Array.from({length: 8}, (_, i) => 'd' + i), 8).pos, 8);

@@ -303,7 +303,7 @@
     });
     main.innerHTML = S.students.length
       ? `<div class="students">${S.students.map(s => `<button class="btn student-btn" data-id="${esc(s.id)}">
-          <b>${esc(s.name)}</b><span>${esc(s.grade)}${s.next ? ' · 다음 수업 ' + md(s.next.date) : ''}</span>
+          <b>${esc(s.name)}</b><span>${esc(s.grade)}${s.attendance ? ' · ' + s.attendance.pos + '/' + s.attendance.size + '회' : ''}${s.next ? ' · 다음 ' + md(s.next.date) : ''}</span>
           <span>${s.pending ? '검사할 과제 ' + s.pending + '개' : '검사할 과제 없음'}</span></button>`).join('')}</div>`
       : '<p class="muted center pad">학생 탭에 학생이 없습니다.</p>';
     main.querySelectorAll('.student-btn').forEach(b => { b.onclick = () => run(b, () => openStudent(b.dataset.id)); });
@@ -318,7 +318,7 @@
   }
 
   /* ---------- 선생님: 학생 화면 ---------- */
-  const TABS = [['home', 'HOME'], ['report', '보고서'], ['check', '숙제 검사'], ['prog', '진도 기록'], ['task', '과제 관리']];
+  const TABS = [['home', 'HOME'], ['report', '보고서'], ['check', '숙제 검사'], ['prog', '진도 기록'], ['task', '출석·과제']];
   function renderTeacherStudent() {
     const v = S.view;
     setTop(v.student.name + ' ' + APP, () => run(null, async () => { const j = await api('home'); S.students = j.students; renderTeacherHome(); }));
@@ -347,7 +347,7 @@
         <div class="row">${['완료', '부분', '미완료'].map(s => `<button class="btn small s-${s} ${cur === s ? 'on' : ''}" data-s="${s}">${s}</button>`).join('')}</div></div>`;
     };
     const changed = Object.keys(S.checks).length;
-    pane().innerHTML = help('과제마다 결과 버튼을 누르고 <b>검사 저장</b>을 누르세요. 낸 날짜나 내용을 고치려면 <b>과제 관리</b> 탭에서 고칩니다.') +
+    pane().innerHTML = help('과제마다 결과 버튼을 누르고 <b>검사 저장</b>을 누르세요. 낸 날짜나 내용을 고치려면 <b>출석·과제</b> 탭에서 고칩니다.') +
       `<section class="card"><h2>검사할 과제 ${v.pendingTasks.length}개</h2>${v.pendingTasks.length ? v.pendingTasks.map(row).join('') : '<p class="muted" style="margin:0">검사할 과제가 없습니다.</p>'}</section>
       <section class="card" style="margin-top:10px"><div class="row"><h2 class="grow" style="margin:0">이미 검사한 과제 (결과 고치기)</h2>
         <button class="btn small" id="toggleChecked">${S.showChecked ? '접기' : '펼치기'}</button></div>
@@ -451,15 +451,38 @@
           <div class="row"><button class="btn small primary" data-tsave>저장</button><button class="btn small ghost" data-tdel>삭제</button>
           <button class="btn small ghost" data-tcancel>취소</button></div></div>`
       : `<div class="task"><span>${esc(t.text)} ${stateTag(t.state)}</span><button class="btn small" data-topen="${esc(t.id)}">수정</button></div>`).join('')).join('');
-    pane().innerHTML = help('과제 내용을 적고 <b>과제 추가</b>. 낸 날짜는 기본이 오늘이고 바꿀 수 있습니다. 아래 목록에서 <b>수정</b>을 누르면 날짜·내용을 고치거나 지울 수 있습니다.') +
-      `<section class="card"><h2>새 과제</h2>
+    const d = S.taskDate;
+    const att = v.attendance || {pos: 0, size: 8, count: 0, round: 0};
+    const present = (v.attendedDates || []).indexOf(d) >= 0;
+    pane().innerHTML = help('① 수업 날짜를 확인하고 ② <b>출석 체크</b>를 누르세요. 과제를 내도 출석 체크를 안 하면 출석으로 세지 않습니다. ' +
+        '③ 과제를 적고 <b>과제 추가</b>. 아래 목록의 <b>수정</b>으로 날짜·내용을 고치거나 지울 수 있습니다.') +
+      `<div class="row datebar"><label class="small muted">수업 날짜 <input type="date" class="text date" id="taskDate" value="${esc(d)}"></label>
+        ${d !== v.today ? '<button class="btn small" id="toToday">오늘로</button>' : ''}</div>
+      <section class="card"><div class="att"><div><h2 style="margin:0 0 2px">출석</h2>
+          <div><b>${md(d)}</b> ${present ? '<span class="tag 완료">출석함</span>' : '<span class="tag 미검사">체크 안 함</span>'}</div>
+          <div class="muted small">이번 회차 ${att.pos}/${att.size}회 · ${v.cycleStart ? '회차 시작 ' + md(v.cycleStart) : '회차 시작일 없음(처음부터 셈)'}</div></div>
+        <div class="row">${present ? '<button class="btn" id="attOff">출석 취소</button>' : '<button class="btn primary" id="attOn">출석 체크</button>'}
+          <button class="btn small" id="newCycle">이 날부터 새 회차</button></div></div></section>
+      <section class="card" style="margin-top:10px"><h2>새 과제</h2>
         <textarea class="text" id="taskText" maxlength="300" placeholder="예) 자이스토리 B 유형 03~05"></textarea>
         ${v.recentTaskTexts.length ? `<div class="muted small" style="margin:8px 0 4px">자주 내는 과제 (누르면 위 칸에 채워짐)</div>
           <div class="row">${v.recentTaskTexts.map((t, i) => `<button class="btn small" data-recent="${i}">${esc(t)}</button>`).join('')}</div>` : ''}
-        <div class="row" style="justify-content:flex-end;margin-top:8px"><label class="small muted">낸 날짜 <input type="date" class="text date" id="taskDate" value="${esc(S.taskDate)}"></label>
+        <div class="row" style="justify-content:flex-end;margin-top:8px"><span class="small muted">${md(d)}에 낸 과제로 저장</span>
           <button class="btn primary" id="addTask">과제 추가</button></div></section>
       <section class="card" style="margin-top:10px"><h2>낸 과제 전체</h2>${list || '<p class="muted" style="margin:0">아직 없습니다.</p>'}</section>`;
-    $('taskDate').onchange = e => { S.taskDate = e.target.value || v.today; };
+    $('taskDate').onchange = e => { S.taskDate = e.target.value || v.today; paneTask(); };
+    if ($('toToday')) $('toToday').onclick = () => { S.taskDate = v.today; paneTask(); };
+    const attend = (btn, on) => run(btn, async () => {
+      applyView(await api('setAttendance', {studentId: S.sid, date: d, present: on}));
+      toast(md(d) + (on ? ' 출석으로 체크했습니다.' : ' 출석을 취소했습니다.'));
+    });
+    if ($('attOn')) $('attOn').onclick = () => attend($('attOn'), true);
+    if ($('attOff')) $('attOff').onclick = () => attend($('attOff'), false);
+    $('newCycle').onclick = () => run($('newCycle'), async () => {
+      if (!confirm(md(d) + '부터 새 8회 과정을 시작할까요?\n이 날짜 전의 출석은 이번 회차에서 빠집니다.')) return;
+      applyView(await api('startCycle', {studentId: S.sid, date: d}));
+      toast('새 회차를 시작했습니다.');
+    });
     pane().querySelectorAll('[data-recent]').forEach(b => { b.onclick = () => { $('taskText').value = v.recentTaskTexts[b.dataset.recent]; $('taskText').focus(); }; });
     $('addTask').onclick = () => run($('addTask'), async () => {
       const text = $('taskText').value.trim();

@@ -40,6 +40,8 @@ const ACTIONS_ = {
   deleteProgress: req => deleteRecord_(req, '진도기록', '기록ID'),
   addTask: req => addTask_(req),
   updateTask: req => updateTask_(req),
+  setAttendance: req => setAttendance_(req),
+  startCycle: req => startCycle_(req),
   checkTasks: req => checkTasks_(req),
   deleteTask: req => deleteRecord_(req, '과제', '과제ID'),
 };
@@ -134,7 +136,7 @@ function studentAction_(req) {
 function db_() {
   return {
     students: rows_('학생'), schedule: rows_('일정'), books: rows_('책'), units: rows_('목차'),
-    enroll: rows_('수강책'), progress: rows_('진도기록'), tasks: rows_('과제'),
+    enroll: rows_('수강책'), progress: rows_('진도기록'), tasks: rows_('과제'), attend: rows_('출석'),
   };
 }
 
@@ -144,7 +146,8 @@ function teacherList_(db) {
     const id = str_(s['학생ID']);
     const next = nextClass_(db.schedule, id, today);
     const pending = db.tasks.filter(t => str_(t['학생ID']) === id && taskState_(t) === '미검사').length;
-    return {id: id, name: str_(s['이름']), grade: str_(s['학년']), next: next, pending: pending};
+    return {id: id, name: str_(s['이름']), grade: str_(s['학년']), next: next, pending: pending,
+      attendance: attendance_(attendDates_(db, s), 8)};
   });
 }
 
@@ -187,11 +190,10 @@ function studentView_(db, sid) {
     const u = b && b.units.find(x => x.code === code);
     return u ? u.name : code;
   };
-  // 수업한 날 = 진도를 기록했거나 과제를 낸 날(오늘까지). 회차시작일이 있으면 그날부터 셉니다.
+  // 이번 달·지난 수업 기록용: 진도나 과제가 있는 날. 출석은 따로 '출석' 탭에서 셉니다.
   const lessonSet = {};
   progress.concat(tasks).forEach(x => { if (x.date && x.date <= today) lessonSet[x.date] = 1; });
   const allLessons = Object.keys(lessonSet).sort();
-  const cycleStart = date_(student['회차시작일']);
   const history = allLessons.slice().reverse().map(d => ({
     date: d,
     progress: progress.filter(p => p.date === d).map(p => ({
@@ -201,7 +203,9 @@ function studentView_(db, sid) {
   }));
   return {
     student: {id: sid, name: str_(student['이름']), grade: str_(student['학년']), school: str_(student['학교'])},
-    attendance: attendance_(allLessons.filter(d => !cycleStart || d >= cycleStart), 8),
+    attendance: attendance_(attendDates_(db, student), 8),
+    attendedDates: db.attend.filter(a => str_(a['학생ID']) === sid).map(a => date_(a['날짜'])).filter(Boolean).sort(),
+    cycleStart: date_(student['회차시작일']),
     history: history,
     today: today,
     next: nextClass_(db.schedule, sid, today),
@@ -284,6 +288,37 @@ function updateTask_(req) {
   });
 }
 
+function setAttendance_(req) {
+  teacher_(req);
+  const sid = String(req.studentId || '');
+  const date = validDate_(req.date);
+  if (!date) throw new Error('날짜를 골라 주세요.');
+  return withLock_(() => {
+    if (!rows_('학생').some(s => str_(s['학생ID']) === sid)) throw new Error('학생 정보를 찾을 수 없습니다.');
+    const mine = rows_('출석').filter(r => str_(r['학생ID']) === sid && date_(r['날짜']) === date);
+    if (req.present === true && !mine.length) {
+      appendRows_('출석', [{'출석ID': newId_('A'), '날짜': date, '학생ID': sid}]);
+    } else if (req.present !== true) {
+      const sh = sheet_('출석');
+      mine.map(r => r._row).sort((a, b) => b - a).forEach(n => sh.deleteRow(n));
+    }
+    return {view: studentView_(db_(), sid)};
+  });
+}
+
+function startCycle_(req) {
+  teacher_(req);
+  const sid = String(req.studentId || '');
+  const date = validDate_(req.date);
+  if (!date) throw new Error('날짜를 골라 주세요.');
+  return withLock_(() => {
+    const row = rows_('학생').find(s => str_(s['학생ID']) === sid);
+    if (!row) throw new Error('학생 정보를 찾을 수 없습니다.');
+    setCells_('학생', row._row, {'회차시작일': date});
+    return {view: studentView_(db_(), sid)};
+  });
+}
+
 function checkTasks_(req) {
   teacher_(req);
   const sid = String(req.studentId || '');
@@ -331,6 +366,18 @@ function taskRate_(tasks) {
   });
   const total = full + part + miss;
   return total ? {rate: (full + part * 0.5) / total, full: full, part: part, miss: miss} : null;
+}
+
+// 출석 = 선생님이 '출석 체크'한 날. 학생 탭 회차시작일부터 셉니다.
+function attendDates_(db, student) {
+  const sid = str_(student['학생ID']);
+  const start = date_(student['회차시작일']);
+  const set = {};
+  db.attend.forEach(a => {
+    const d = date_(a['날짜']);
+    if (str_(a['학생ID']) === sid && d && (!start || d >= start)) set[d] = 1;
+  });
+  return Object.keys(set).sort();
 }
 
 function attendance_(dates, size) {
@@ -456,6 +503,7 @@ function clip_(v, max) {
   return String(v || '').replace(/\s+/g, ' ').trim().slice(0, max);
 }
 
+// 같은 날짜끼리는 시트에 적힌 순서(저장한 순서)를 그대로 둡니다. (V8 정렬은 안정 정렬)
 function byDate_(a, b) {
-  return a.date < b.date ? -1 : a.date > b.date ? 1 : (a.id < b.id ? -1 : 1);
+  return a.date < b.date ? -1 : a.date > b.date ? 1 : 0;
 }
