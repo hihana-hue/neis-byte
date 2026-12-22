@@ -9,6 +9,7 @@
 - `/edu/economy-word/`: 수능 경제 어휘
 - `/edu/exam-prep/hanmun/`: 한문시험준비
 - `/edu/interview/gyodae/`: 교대 면접 연습
+- `/MariTutor/`: 최산T와 열공노트 (과외 기록 앱, `MariTutor/README.md` 참고)
 
 ## 유지해야 할 파일
 - 루트 `index.html`: 메인 홈페이지

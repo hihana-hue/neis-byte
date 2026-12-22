@@ -1,0 +1,402 @@
+/*
+ * 최산T와 열공노트 서버 (Google Apps Script)
+ * 시트 MariTutor_DB의 [확장 프로그램 → Apps Script]에 붙여 웹앱으로 배포합니다.
+ * 핀번호·학생 정보는 시트에만 있고, 이 파일에는 들어 있지 않습니다.
+ * 함수 이름 끝의 _ 는 브라우저에서 직접 부를 수 없는 내부 함수라는 뜻입니다.
+ */
+const TZ_ = 'Asia/Seoul';
+const SESSION_DAYS_ = 120;
+const FAIL_LIMIT_ = 8;          // 이 횟수만큼 틀리면
+const FAIL_WINDOW_SEC_ = 600;   // 10분 동안 로그인 차단
+const TASK_STATES_ = ['미검사', '완료', '부분', '미완료'];
+
+function doGet() {
+  return ContentService.createTextOutput('최산T와 열공노트 서버입니다.');
+}
+
+function doPost(e) {
+  let req;
+  try {
+    req = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+  } catch (err) {
+    return json_({ok: false, error: '잘못된 요청입니다.'});
+  }
+  try {
+    const action = ACTIONS_[req.action];
+    if (!action) throw new Error('알 수 없는 요청입니다.');
+    return json_(Object.assign({ok: true}, action(req)));
+  } catch (err) {
+    return json_({ok: false, error: String((err && err.message) || err), relogin: !!(err && err.relogin)});
+  }
+}
+
+const ACTIONS_ = {
+  login: req => login_(req),
+  logout: req => logout_(req),
+  home: req => home_(req),
+  student: req => studentAction_(req),
+  saveProgress: req => saveProgress_(req),
+  deleteProgress: req => deleteRecord_(req, '진도기록', '기록ID'),
+  addTask: req => addTask_(req),
+  checkTasks: req => checkTasks_(req),
+  deleteTask: req => deleteRecord_(req, '과제', '과제ID'),
+};
+
+/* ---------- 로그인 ---------- */
+
+function login_(req) {
+  const pin = String(req.pin || '').trim();
+  if (!/^\d{4,12}$/.test(pin)) throw new Error('핀번호는 숫자 4~12자리입니다.');
+  const cache = CacheService.getScriptCache();
+  const fails = Number(cache.get('loginFails') || 0);
+  if (fails >= FAIL_LIMIT_) throw new Error('잘못 입력한 횟수가 많습니다. 10분 뒤에 다시 시도하세요.');
+  const matches = accounts_().filter(a => a.pin === pin);
+  if (matches.length !== 1) {
+    cache.put('loginFails', String(fails + 1), FAIL_WINDOW_SEC_);
+    if (matches.length > 1) throw new Error('같은 핀번호를 쓰는 계정이 있습니다. 선생님께 알려 주세요.');
+    throw new Error('핀번호가 맞지 않습니다.');
+  }
+  const acc = matches[0];
+  const token = Utilities.getUuid() + Utilities.getUuid();
+  PropertiesService.getScriptProperties().setProperty('s_' + hash_(token), JSON.stringify({
+    key: acc.key, pin: hash_(pin), exp: Date.now() + SESSION_DAYS_ * 864e5,
+  }));
+  cleanupSessions_();
+  return {token: token, me: publicAccount_(acc)};
+}
+
+function logout_(req) {
+  if (req.token) PropertiesService.getScriptProperties().deleteProperty('s_' + hash_(String(req.token)));
+  return {};
+}
+
+function session_(req) {
+  const fail = () => { const e = new Error('다시 로그인해 주세요.'); e.relogin = true; return e; };
+  if (!req.token) throw fail();
+  const raw = PropertiesService.getScriptProperties().getProperty('s_' + hash_(String(req.token)));
+  if (!raw) throw fail();
+  const s = JSON.parse(raw);
+  // 핀을 바꾸거나 '사용'을 끄면 그 계정의 기존 로그인은 끊깁니다.
+  const acc = accounts_().find(a => a.key === s.key && hash_(a.pin) === s.pin);
+  if (!acc || s.exp < Date.now()) throw fail();
+  return acc;
+}
+
+function teacher_(req) {
+  const acc = session_(req);
+  if (acc.role !== 'teacher') throw new Error('선생님만 할 수 있습니다.');
+  return acc;
+}
+
+function accounts_() {
+  return rows_('계정')
+    .filter(r => r['사용'] === true && String(r['핀번호']).trim() !== '')
+    .map(r => {
+      const role = String(r['역할']).trim() === '선생님' ? 'teacher' : 'student';
+      const studentId = String(r['학생ID'] || '').trim();
+      return {
+        pin: String(r['핀번호']).trim(), role: role, studentId: studentId,
+        name: String(r['이름'] || '').trim(), key: role === 'teacher' ? 'T' : 'S:' + studentId,
+      };
+    })
+    .filter(a => a.role === 'teacher' || a.studentId);
+}
+
+function publicAccount_(acc) {
+  return {role: acc.role, name: acc.name, studentId: acc.role === 'student' ? acc.studentId : ''};
+}
+
+function cleanupSessions_() {
+  const props = PropertiesService.getScriptProperties();
+  const all = props.getProperties();
+  Object.keys(all).forEach(k => {
+    if (k.indexOf('s_') !== 0) return;
+    try { if (JSON.parse(all[k]).exp < Date.now()) props.deleteProperty(k); } catch (e) { props.deleteProperty(k); }
+  });
+}
+
+/* ---------- 보기 ---------- */
+
+function home_(req) {
+  const acc = session_(req);
+  const db = db_();
+  if (acc.role === 'student') return {me: publicAccount_(acc), view: studentView_(db, acc.studentId)};
+  return {me: publicAccount_(acc), students: teacherList_(db)};
+}
+
+function studentAction_(req) {
+  teacher_(req);
+  return {view: studentView_(db_(), String(req.studentId || ''))};
+}
+
+function db_() {
+  return {
+    students: rows_('학생'), schedule: rows_('일정'), books: rows_('책'), units: rows_('목차'),
+    enroll: rows_('수강책'), progress: rows_('진도기록'), tasks: rows_('과제'),
+  };
+}
+
+function teacherList_(db) {
+  const today = today_();
+  return db.students.filter(s => str_(s['학생ID'])).map(s => {
+    const id = str_(s['학생ID']);
+    const next = nextClass_(db.schedule, id, today);
+    const pending = db.tasks.filter(t => str_(t['학생ID']) === id && taskState_(t) === '미검사').length;
+    return {id: id, name: str_(s['이름']), grade: str_(s['학년']), next: next, pending: pending};
+  });
+}
+
+function studentView_(db, sid) {
+  const student = db.students.find(s => str_(s['학생ID']) === sid);
+  if (!student) throw new Error('학생 정보를 찾을 수 없습니다.');
+  const today = today_();
+  const progress = db.progress.filter(p => str_(p['학생ID']) === sid).map(p => ({
+    id: str_(p['기록ID']), date: date_(p['날짜']), bookId: str_(p['책ID']), code: str_(p['항목코드']),
+    memo: str_(p['메모']), done: p['단원끝'] === true,
+  }));
+  const books = db.enroll.filter(e => str_(e['학생ID']) === sid).map(e => {
+    const bookId = str_(e['책ID']);
+    const book = db.books.find(b => str_(b['책ID']) === bookId) || {};
+    const units = db.units.filter(u => str_(u['책ID']) === bookId)
+      .sort((a, b) => Number(a['순번']) - Number(b['순번']))
+      .map(u => {
+        const code = str_(u['항목코드']);
+        const logs = progress.filter(p => p.bookId === bookId && p.code === code).sort(byDate_);
+        return {
+          code: code, name: str_(u['항목명']), chapter: str_(u['대단원']), counts: u['진도율 포함'] === true,
+          done: logs.some(l => l.done), logs: logs,
+        };
+      });
+    return {
+      id: bookId, title: str_(book['책이름']), subject: str_(book['과목명']), status: str_(e['상태']),
+      units: units, rate: progressRate_(units),
+    };
+  });
+  const tasks = db.tasks.filter(t => str_(t['학생ID']) === sid).map(t => ({
+    id: str_(t['과제ID']), date: date_(t['낸 날짜']), text: str_(t['과제 내용']), state: taskState_(t),
+    checked: date_(t['검사일']), memo: str_(t['메모']),
+  })).sort(byDate_);
+  const lastTaskDate = tasks.length ? tasks[tasks.length - 1].date : '';
+  const lastProgressDate = progress.reduce((m, p) => (p.date > m ? p.date : m), '');
+  const bookTitle = id => (books.find(b => b.id === id) || {}).title || id;
+  const unitName = (bookId, code) => {
+    const b = books.find(x => x.id === bookId);
+    const u = b && b.units.find(x => x.code === code);
+    return u ? u.name : code;
+  };
+  return {
+    student: {id: sid, name: str_(student['이름']), grade: str_(student['학년']), school: str_(student['학교'])},
+    today: today,
+    next: nextClass_(db.schedule, sid, today),
+    lastProgress: {
+      date: lastProgressDate,
+      items: progress.filter(p => p.date === lastProgressDate).map(p => ({
+        id: p.id, book: bookTitle(p.bookId), code: p.code, name: unitName(p.bookId, p.code), memo: p.memo, done: p.done,
+      })),
+    },
+    currentTasks: {date: lastTaskDate, items: tasks.filter(t => t.date === lastTaskDate)},
+    pendingTasks: tasks.filter(t => t.state === '미검사'),
+    taskRate: taskRate_(tasks),
+    recentTaskTexts: recentTexts_(tasks, 8),
+    books: books,
+  };
+}
+
+/* ---------- 기록 (선생님) ---------- */
+
+function saveProgress_(req) {
+  teacher_(req);
+  const sid = String(req.studentId || '');
+  const bookId = String(req.bookId || '');
+  const entries = Array.isArray(req.entries) ? req.entries : [];
+  if (!entries.length) throw new Error('진도를 하나 이상 골라 주세요.');
+  const date = validDate_(req.date) || today_();
+  return withLock_(() => {
+    const db = db_();
+    if (!db.enroll.some(e => str_(e['학생ID']) === sid && str_(e['책ID']) === bookId)) throw new Error('이 학생의 수강책이 아닙니다.');
+    const codes = db.units.filter(u => str_(u['책ID']) === bookId).map(u => str_(u['항목코드']));
+    const stamp = newId_('P');
+    const rows = entries.map((en, i) => {
+      const code = String(en.code || '');
+      if (codes.indexOf(code) < 0) throw new Error('목차를 찾을 수 없습니다: ' + code);
+      return {'기록ID': stamp + '-' + i, '날짜': date, '학생ID': sid, '책ID': bookId, '항목코드': code,
+        '메모': clip_(en.memo, 200), '단원끝': en.done === true};
+    });
+    appendRows_('진도기록', rows);
+    return {view: studentView_(db_(), sid)};
+  });
+}
+
+function addTask_(req) {
+  teacher_(req);
+  const sid = String(req.studentId || '');
+  const text = clip_(req.text, 300);
+  if (!text) throw new Error('과제 내용을 적어 주세요.');
+  const date = validDate_(req.date) || today_();
+  return withLock_(() => {
+    if (!rows_('학생').some(s => str_(s['학생ID']) === sid)) throw new Error('학생 정보를 찾을 수 없습니다.');
+    appendRows_('과제', [{'과제ID': newId_('T'), '낸 날짜': date, '학생ID': sid, '과제 내용': text, '상태': '미검사'}]);
+    return {view: studentView_(db_(), sid)};
+  });
+}
+
+function checkTasks_(req) {
+  teacher_(req);
+  const sid = String(req.studentId || '');
+  const items = Array.isArray(req.items) ? req.items : [];
+  return withLock_(() => {
+    const sh = sheet_('과제');
+    const head = headers_(sh);
+    const rows = rows_('과제');
+    const today = today_();
+    items.forEach(it => {
+      if (TASK_STATES_.indexOf(it.state) < 0) throw new Error('검사 결과가 올바르지 않습니다.');
+      const row = rows.find(r => str_(r['과제ID']) === String(it.id) && str_(r['학생ID']) === sid);
+      if (!row) throw new Error('과제를 찾을 수 없습니다.');
+      sh.getRange(row._row, head.indexOf('상태') + 1).setValue(it.state);
+      sh.getRange(row._row, head.indexOf('검사일') + 1).setValue(it.state === '미검사' ? '' : today);
+    });
+    return {view: studentView_(db_(), sid)};
+  });
+}
+
+function deleteRecord_(req, sheetName, idHeader) {
+  teacher_(req);
+  const sid = String(req.studentId || '');
+  return withLock_(() => {
+    const row = rows_(sheetName).find(r => str_(r[idHeader]) === String(req.id) && str_(r['학생ID']) === sid);
+    if (!row) throw new Error('지울 기록을 찾을 수 없습니다.');
+    sheet_(sheetName).deleteRow(row._row);
+    return {view: studentView_(db_(), sid)};
+  });
+}
+
+/* ---------- 계산 (테스트 가능) ---------- */
+
+function progressRate_(units) {
+  const counted = units.filter(u => u.counts);
+  if (!counted.length) return null;
+  return counted.filter(u => u.done).length / counted.length;
+}
+
+function taskRate_(tasks) {
+  let full = 0, part = 0, miss = 0;
+  tasks.forEach(t => {
+    if (t.state === '완료') full++;
+    else if (t.state === '부분') part++;
+    else if (t.state === '미완료') miss++;
+  });
+  const total = full + part + miss;
+  return total ? {rate: (full + part * 0.5) / total, full: full, part: part, miss: miss} : null;
+}
+
+function nextClass_(schedule, sid, today) {
+  const next = schedule
+    .filter(s => str_(s['학생ID']) === sid && date_(s['수업날짜']) >= today)
+    .map(s => ({date: date_(s['수업날짜']), time: time_(s['시작시간']), memo: str_(s['메모'])}))
+    .sort((a, b) => (a.date + a.time < b.date + b.time ? -1 : 1));
+  return next[0] || null;
+}
+
+function recentTexts_(tasks, limit) {
+  const seen = [];
+  for (let i = tasks.length - 1; i >= 0 && seen.length < limit; i--) {
+    if (tasks[i].text && seen.indexOf(tasks[i].text) < 0) seen.push(tasks[i].text);
+  }
+  return seen;
+}
+
+function taskState_(t) {
+  const s = str_(t['상태']);
+  return TASK_STATES_.indexOf(s) < 0 ? '미검사' : s;
+}
+
+/* ---------- 시트 도우미 ---------- */
+
+function sheet_(name) {
+  const sh = SpreadsheetApp.getActive().getSheetByName(name);
+  if (!sh) throw new Error('시트 탭이 없습니다: ' + name);
+  return sh;
+}
+
+function headers_(sh) {
+  return sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(h => String(h).trim());
+}
+
+function rows_(name) {
+  const sh = sheet_(name);
+  const values = sh.getDataRange().getValues();
+  const head = values.shift().map(h => String(h).trim());
+  return values.map((r, i) => {
+    const o = {_row: i + 2};
+    head.forEach((h, j) => { if (h) o[h] = r[j]; });
+    return o;
+  }).filter(o => head.some((h, j) => h && o[h] !== '' && o[h] !== false && j < 2));
+}
+
+function appendRows_(name, objects) {
+  const sh = sheet_(name);
+  const head = headers_(sh);
+  const values = objects.map(o => head.map(h => (h in o ? o[h] : '')));
+  // 체크박스만 미리 깔린 빈 행이 있을 수 있어, 앞 두 칸이 비지 않은 마지막 행 다음에 씁니다.
+  const firstCols = sh.getRange(1, 1, sh.getMaxRows(), 2).getValues();
+  let last = 1;
+  firstCols.forEach((r, i) => { if (String(r[0]) !== '' || String(r[1]) !== '') last = i + 1; });
+  if (last + values.length > sh.getMaxRows()) sh.insertRowsAfter(sh.getMaxRows(), values.length + 50);
+  sh.getRange(last + 1, 1, values.length, head.length).setValues(values);
+}
+
+function newId_(prefix) {
+  // 같은 순간에 두 번 저장돼도 겹치지 않게 시간 뒤에 무작위 글자를 붙입니다.
+  return prefix + Date.now().toString(36) + Utilities.getUuid().replace(/-/g, '').slice(0, 6);
+}
+
+function withLock_(fn) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try { return fn(); } finally { lock.releaseLock(); }
+}
+
+function json_(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
+}
+
+function hash_(text) {
+  return Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(text), Utilities.Charset.UTF_8));
+}
+
+function isDate_(v) {
+  return Object.prototype.toString.call(v) === '[object Date]' && !isNaN(v.getTime());
+}
+
+function date_(v) {
+  if (isDate_(v)) return Utilities.formatDate(v, TZ_, 'yyyy-MM-dd');
+  return validDate_(v) || '';
+}
+
+function time_(v) {
+  if (isDate_(v)) return Utilities.formatDate(v, TZ_, 'HH:mm');
+  const m = String(v || '').trim().match(/^(\d{1,2}):(\d{2})/);
+  return m ? ('0' + m[1]).slice(-2) + ':' + m[2] : '';
+}
+
+function validDate_(v) {
+  const m = String(v || '').trim().match(/^(\d{4})[-./](\d{1,2})[-./](\d{1,2})$/);
+  return m ? m[1] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[3]).slice(-2) : '';
+}
+
+function today_() {
+  return Utilities.formatDate(new Date(), TZ_, 'yyyy-MM-dd');
+}
+
+function str_(v) {
+  return v === null || v === undefined ? '' : String(v).trim();
+}
+
+function clip_(v, max) {
+  return String(v || '').replace(/\s+/g, ' ').trim().slice(0, max);
+}
+
+function byDate_(a, b) {
+  return a.date < b.date ? -1 : a.date > b.date ? 1 : (a.id < b.id ? -1 : 1);
+}

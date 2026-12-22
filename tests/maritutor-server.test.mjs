@@ -1,0 +1,117 @@
+// 열공노트 Apps Script 서버를 가짜 시트 위에서 실행해 로그인·기록·계산을 확인합니다.
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {createHash, randomUUID} from 'node:crypto';
+import vm from 'node:vm';
+
+const source = readFileSync(new URL('../MariTutor/apps-script/Code.gs', import.meta.url), 'utf8');
+
+function makeSheet(rows) {
+  const data = rows.map(r => r.slice());
+  const width = () => Math.max(...data.map(r => r.length));
+  const pad = () => data.forEach(r => { while (r.length < width()) r.push(''); });
+  pad();
+  const sheet = {
+    data,
+    getDataRange: () => ({getValues: () => data.map(r => r.slice())}),
+    getLastColumn: () => width(),
+    getMaxRows: () => data.length,
+    insertRowsAfter: (_, n) => { for (let i = 0; i < n; i++) data.push(Array(width()).fill('')); },
+    deleteRow: row => data.splice(row - 1, 1),
+    getRange: (row, col, nr = 1, nc = 1) => ({
+      getValues: () => data.slice(row - 1, row - 1 + nr).map(r => r.slice(col - 1, col - 1 + nc)),
+      setValues: vals => vals.forEach((v, i) => { while (data.length < row + i) data.push(Array(width()).fill('')); v.forEach((x, j) => { data[row - 1 + i][col - 1 + j] = x; }); }),
+      setValue: v => { data[row - 1][col - 1] = v; },
+    }),
+  };
+  return sheet;
+}
+
+const sheets = {
+  '계정': makeSheet([['핀번호', '이름', '역할', '학생ID', '사용'], ['987654', '선생님', '선생님', '', true], ['1234', '테스트학생', '학생', 'S01', true], ['', '', '', '', false]]),
+  '학생': makeSheet([['학생ID', '이름', '학년', '학교', '메모'], ['S01', '테스트학생', '고3', '', '']]),
+  '일정': makeSheet([['학생ID', '수업날짜', '시작시간', '메모'], ['S01', '2099-01-05', '19:00', ''], ['S01', '2000-01-01', '19:00', ''], ['S01', '2099-01-02', '18:30', '']]),
+  '책': makeSheet([['책ID', '과목ID', '과목명', '책이름', '비고', '진도율 목차 수'], ['B001', 'SUB1', '확률과 통계', '자이스토리', '', 2]]),
+  '목차': makeSheet([['책ID', '순번', '대단원', '항목코드', '항목명', '진도율 포함'], ['B001', 2, 'Ⅰ', 'B', '중복조합', true], ['B001', 1, 'Ⅰ', 'A', '여러 가지 순열', true], ['B001', 3, 'S', 'M1', '1회 모의고사', false], ['', '', '', '', '', false]]),
+  '수강책': makeSheet([['학생ID', '책ID', '상태', '시작일'], ['S01', 'B001', '진행', '']]),
+  '진도기록': makeSheet([['기록ID', '날짜', '학생ID', '책ID', '항목코드', '메모', '단원끝']]),
+  '과제': makeSheet([['과제ID', '낸 날짜', '학생ID', '과제 내용', '상태', '검사일', '메모']]),
+};
+
+const props = new Map();
+const cache = new Map();
+const pad2 = n => String(n).padStart(2, '0');
+const context = vm.createContext({
+  SpreadsheetApp: {getActive: () => ({getSheetByName: name => sheets[name] || null})},
+  PropertiesService: {getScriptProperties: () => ({
+    getProperty: k => props.get(k) ?? null, setProperty: (k, v) => props.set(k, v), deleteProperty: k => props.delete(k),
+    getProperties: () => Object.fromEntries(props),
+  })},
+  CacheService: {getScriptCache: () => ({get: k => cache.get(k) ?? null, put: (k, v) => cache.set(k, v)})},
+  LockService: {getScriptLock: () => ({waitLock() {}, releaseLock() {}})},
+  ContentService: {createTextOutput: text => ({text, setMimeType() { return this; }}), MimeType: {JSON: 'json'}},
+  Utilities: {
+    getUuid: () => randomUUID(),
+    computeDigest: (_, text) => [...createHash('sha256').update(text).digest()],
+    base64Encode: bytes => Buffer.from(bytes).toString('base64'),
+    DigestAlgorithm: {SHA_256: 'sha256'}, Charset: {UTF_8: 'utf8'},
+    formatDate: (d, _, fmt) => fmt === 'HH:mm' ? pad2(d.getHours()) + ':' + pad2(d.getMinutes())
+      : d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()),
+  },
+});
+vm.runInContext(source, context, {filename: 'Code.gs'});
+
+const call = body => JSON.parse(context.doPost({postData: {contents: JSON.stringify(body)}}).text);
+
+// 로그인
+assert.equal(call({action: 'login', pin: '0000'}).ok, false);
+assert.equal(call({action: 'home', token: 'nope'}).relogin, true);
+const student = call({action: 'login', pin: '1234'});
+assert.equal(student.ok, true);
+assert.equal(student.me.role, 'student');
+const teacher = call({action: 'login', pin: '987654'}).token;
+
+// 학생은 기록할 수 없음
+assert.match(call({action: 'addTask', token: student.token, studentId: 'S01', text: 'x'}).error, /선생님만/);
+
+// 학생 화면: 다음 수업은 오늘 이후 가장 빠른 날짜, 목차는 순번 순서
+let home = call({action: 'home', token: student.token});
+assert.deepEqual(home.view.next, {date: '2099-01-02', time: '18:30', memo: ''});
+assert.deepEqual(home.view.books[0].units.map(u => u.code), ['A', 'B', 'M1']);
+assert.equal(home.view.books[0].rate, 0);
+assert.equal(home.view.taskRate, null);
+
+// 진도 기록: A는 단원 끝, B는 메모만. 모의고사는 진도율에서 빠짐
+let r = call({action: 'saveProgress', token: teacher, studentId: 'S01', bookId: 'B001',
+  entries: [{code: 'A', memo: '유형 1~3', done: true}, {code: 'B', memo: '', done: false}]});
+assert.equal(r.ok, true, r.error);
+assert.equal(r.view.books[0].rate, 0.5);
+assert.equal(r.view.lastProgress.items.length, 2);
+assert.equal(r.view.books[0].units[0].logs[0].memo, '유형 1~3');
+assert.equal(call({action: 'saveProgress', token: teacher, studentId: 'S01', bookId: 'B001', entries: [{code: 'Z'}]}).ok, false);
+
+// 과제 추가 → 검사 (부분 = 0.5)
+call({action: 'addTask', token: teacher, studentId: 'S01', text: '자이 A 유형 1~5'});
+r = call({action: 'addTask', token: teacher, studentId: 'S01', text: '오답노트'});
+assert.equal(r.view.pendingTasks.length, 2);
+const [t1, t2] = r.view.pendingTasks;
+r = call({action: 'checkTasks', token: teacher, studentId: 'S01', items: [{id: t1.id, state: '완료'}, {id: t2.id, state: '부분'}]});
+assert.equal(r.ok, true, r.error);
+assert.notEqual(t1.id, t2.id);
+assert.equal(r.view.pendingTasks.length, 0);
+assert.equal(r.view.taskRate.rate, 0.75);
+assert.deepEqual(r.view.recentTaskTexts, ['오답노트', '자이 A 유형 1~5']);
+
+// 지우기
+r = call({action: 'deleteTask', token: teacher, studentId: 'S01', id: t2.id});
+assert.equal(r.view.taskRate.rate, 1);
+
+// 핀을 바꾸면 기존 로그인은 끊김
+sheets['계정'].data[2][0] = '5555';
+assert.equal(call({action: 'home', token: student.token}).relogin, true);
+
+// 핀을 여러 번 틀리면 잠시 차단
+for (let i = 0; i < 8; i++) call({action: 'login', pin: '1111'});
+assert.match(call({action: 'login', pin: '987654'}).error, /10분/);
+
+console.log('maritutor server ok');
