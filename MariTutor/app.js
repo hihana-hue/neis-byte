@@ -200,7 +200,20 @@
         <li class="muted small">부분 완료는 0.5개로 계산 · 검사 전 과제는 빠짐</li></ul></div>`;
   }
 
+  function taskListHTML(items) {
+    return `<ul class="list">${items.map(t => `<li class="row"><span class="grow">${esc(t.text)}</span>${stateTag(t.state)}</li>`).join('')}</ul>`;
+  }
+  function lessonHTML(items) {
+    return `<ul class="list">${items.map(i => `<li><b>${esc(i.code)}</b> ${esc(i.name)} ${i.done ? '<span class="tag done">단원 완료</span>' : ''}
+      ${i.memo ? `<div class="memo">${esc(i.memo)}</div>` : ''}</li>`).join('')}</ul>`;
+  }
+
+  // HOME: 이번 과제 → 듣는 과정(책)·다음 수업 → 지난 수업에 한 것
   function homeHTML(v) {
+    const ct = v.currentTasks;
+    const tasks = ct.items.length
+      ? `<div class="muted small">${md(ct.date)}에 낸 과제</div>${taskListHTML(ct.items)}`
+      : '<div class="muted">과제가 없습니다.</div>';
     const active = v.books.filter(b => b.status !== '완료');
     const course = (active.length ? active : v.books).map(b => `<div class="course">${coverHTML(b)}
         <div><div class="muted small">${esc(b.subject)}</div><div class="course-title">${esc(b.title)}</div>
@@ -208,36 +221,68 @@
     const next = v.next
       ? `다음 수업 <b>${md(v.next.date)} ${esc(v.next.time)}</b> · ${daysFrom(v.today, v.next.date)}${v.next.memo ? ' · ' + esc(v.next.memo) : ''}`
       : '다음 수업이 아직 잡히지 않았습니다.';
-    const ct = v.currentTasks;
-    const tasks = ct.items.length
-      ? `<div class="muted small">${md(ct.date)}에 낸 과제</div><ul class="list">${ct.items.map(t => `<li class="row"><span class="grow">${esc(t.text)}</span>${stateTag(t.state)}</li>`).join('')}</ul>`
-      : '<div class="muted">과제가 없습니다.</div>';
     const lp = v.lastProgress;
     const last = lp.items.length
-      ? `<div class="muted small">${md(lp.date)} 수업</div><ul class="list">${lp.items.map(i => `<li><b>${esc(i.code)}</b> ${esc(i.name)} ${i.done ? '<span class="tag done">단원 완료</span>' : ''}
-          <div class="muted small">${esc(i.book)}${i.memo ? ' · ' + esc(i.memo) : ''}</div></li>`).join('')}</ul>`
+      ? `<div class="muted small">${md(lp.date)} 수업</div>${lessonHTML(lp.items)}`
       : '<div class="muted">아직 기록이 없습니다.</div>';
-    const books = v.books.length
-      ? v.books.map(b => {
-        const counted = b.units.filter(u => u.counts);
-        return `<div class="bar-row"><span><b>${esc(b.title)}</b> <span class="muted small">${esc(b.subject)} · 완료 단원 ${counted.filter(u => u.done).length}/${counted.length}</span></span><b>${pct(b.rate)}</b>
-          <div class="bar"><i style="width:${Math.round((b.rate || 0) * 100)}%"></i></div></div>`;
-      }).join('')
-      : '<div class="muted">등록된 책이 없습니다.</div>';
-    const rate = v.taskRate ? donutHTML(v.taskRate) : '<div class="muted">아직 검사한 과제가 없습니다.</div>';
     return `<div class="today">${longDate(v.today)}</div>
       <div class="grid two">
-      <section class="card span2"><h2>지금 듣는 과정</h2>${course}<div class="next small">${next}</div></section>
-      <section class="card"><h2>이번 과제</h2>${tasks}</section>
-      <section class="card"><h2>지난 수업 진도</h2>${last}</section>
-      <section class="card span2"><h2>책별 진도율</h2>${books}</section>
-      <section class="card span2"><h2>과제 완료율</h2>${rate}</section></div>`;
+      <section class="card span2 hl"><h2>이번 과제</h2>${tasks}</section>
+      <section class="card"><h2>지금 듣는 과정</h2>${course}<div class="next small">${next}</div></section>
+      <section class="card"><h2>지난 수업에 한 것</h2>${last}</section></div>`;
+  }
+
+  // 학습 보고서: 출석(8회) → 숙제 완료율 → 목차별 진도 → 이번 달에 한 것 → 최근 4회 과제
+  function reportHTML(v) {
+    if (!v.attendance || !v.history) return '<p class="err">서버를 새 버전으로 다시 배포해야 보고서가 보입니다.</p>';
+    const a = v.attendance;
+    const dots = Array.from({length: a.size}, (_, i) => `<i class="${i < a.pos ? 'full' : ''}"></i>`).join('');
+    const attend = a.count
+      ? `<div class="att"><div><div class="big">${a.pos}/${a.size}회</div><div class="muted small">${a.round}번째 ${a.size}회 과정 · 누적 ${a.count}회</div></div>
+          <div class="att-dots" aria-hidden="true">${dots}</div></div>
+          <div class="chips">${a.cycleDates.map((d, i) => `<span class="chip">${i + 1}회 ${md(d)}</span>`).join('')}</div>`
+      : '<div class="muted">아직 출석 기록이 없습니다.</div>';
+    const units = v.books.map(b => {
+      const counted = b.units.filter(u => u.counts);
+      const cells = counted.map(u => {
+        const st = u.done ? 'done' : u.logs.length ? 'doing' : 'todo';
+        const label = st === 'done' ? '완료' : st === 'doing' ? '진행 중' : '시작 전';
+        return `<div class="ucell ${st}" title="${esc(u.code + '. ' + u.name + ' · ' + label)}"><b>${esc(u.code)}</b><span>${esc(u.name)}</span><em>${label}</em></div>`;
+      }).join('');
+      return `<div class="bar-row"><span><b>${esc(b.title)}</b> <span class="muted small">${esc(b.subject)} · 완료 ${counted.filter(u => u.done).length}/${counted.length}단원</span></span><b>${pct(b.rate)}</b>
+        <div class="bar"><i style="width:${Math.round((b.rate || 0) * 100)}%"></i></div></div><div class="ugrid">${cells}</div>`;
+    }).join('') || '<div class="muted">등록된 책이 없습니다.</div>';
+    const month = v.today.slice(0, 7);
+    const monthLessons = v.history.filter(h => h.date.slice(0, 7) === month && h.progress.length);
+    const monthHTML = monthLessons.length
+      ? monthLessons.map(h => `<div class="lesson"><div class="lesson-date">${md(h.date)}</div>${lessonHTML(h.progress)}</div>`).join('')
+      : '<div class="muted">이번 달 기록이 없습니다.</div>';
+    const groups = {};
+    v.tasks.forEach(t => { (groups[t.date] = groups[t.date] || []).push(t); });
+    const recent = Object.keys(groups).sort().reverse().slice(0, 4);
+    const tasksHTML = recent.length
+      ? recent.map(d => `<div class="lesson"><div class="lesson-date">${md(d)}에 낸 과제</div>${taskListHTML(groups[d])}</div>`).join('')
+      : '<div class="muted">과제가 없습니다.</div>';
+    const rate = v.taskRate ? donutHTML(v.taskRate) : '<div class="muted">아직 검사한 과제가 없습니다.</div>';
+    const m = parts(v.today)[1];
+    return `<div class="grid two">
+      <section class="card"><h2>출석</h2>${attend}</section>
+      <section class="card"><h2>숙제 완료율</h2>${rate}</section>
+      <section class="card span2"><h2>목차별 진도</h2>${units}
+        <div class="ulegend small muted"><span><i class="done"></i>완료</span><span><i class="doing"></i>진행 중</span><span><i class="todo"></i>시작 전</span></div></section>
+      <section class="card"><h2>${m}월에 한 것</h2>${monthHTML}</section>
+      <section class="card"><h2>최근 4회 과제</h2>${tasksHTML}</section></div>`;
   }
 
   function renderStudent() {
     setTop(S.view.student.name + ' ' + APP, null, '<button class="btn small" id="out">로그아웃</button>');
     $('out').onclick = logout;
-    main.innerHTML = homeHTML(S.view);
+    main.innerHTML = `<nav class="tabs">${[['home', 'HOME'], ['report', '학습 보고서']].map(([k, label]) =>
+      `<button class="btn ${S.tab === k ? 'on' : ''}" data-tab="${k}">${label}</button>`).join('')}</nav><div id="pane"></div>`;
+    main.querySelector('.tabs').onclick = e => {
+      const b = e.target.closest('[data-tab]'); if (b) { S.tab = b.dataset.tab; renderStudent(); }
+    };
+    $('pane').innerHTML = S.tab === 'report' ? reportHTML(S.view) : homeHTML(S.view);
   }
 
   /* ---------- 선생님: 학생 목록 ---------- */
@@ -273,7 +318,7 @@
   }
 
   /* ---------- 선생님: 학생 화면 ---------- */
-  const TABS = [['home', 'HOME'], ['check', '숙제 검사'], ['prog', '진도 기록'], ['task', '과제 관리']];
+  const TABS = [['home', 'HOME'], ['report', '보고서'], ['check', '숙제 검사'], ['prog', '진도 기록'], ['task', '과제 관리']];
   function renderTeacherStudent() {
     const v = S.view;
     setTop(v.student.name + ' ' + APP, () => run(null, async () => { const j = await api('home'); S.students = j.students; renderTeacherHome(); }));
@@ -285,7 +330,7 @@
       const b = e.target.closest('[data-tab]'); if (!b) return;
       S.tab = b.dataset.tab; S.edit = ''; renderTeacherStudent();
     };
-    ({home: () => { pane().innerHTML = homeHTML(S.view); }, check: paneCheck, prog: paneProgress, task: paneTask})[S.tab]();
+    ({home: () => { pane().innerHTML = homeHTML(S.view); }, report: () => { pane().innerHTML = reportHTML(S.view); }, check: paneCheck, prog: paneProgress, task: paneTask})[S.tab]();
   }
   const pane = () => $('pane');
   function applyView(j) { S.view = j.view; S.edit = ''; renderTeacherStudent(); }

@@ -187,8 +187,22 @@ function studentView_(db, sid) {
     const u = b && b.units.find(x => x.code === code);
     return u ? u.name : code;
   };
+  // 수업한 날 = 진도를 기록했거나 과제를 낸 날(오늘까지). 회차시작일이 있으면 그날부터 셉니다.
+  const lessonSet = {};
+  progress.concat(tasks).forEach(x => { if (x.date && x.date <= today) lessonSet[x.date] = 1; });
+  const allLessons = Object.keys(lessonSet).sort();
+  const cycleStart = date_(student['회차시작일']);
+  const history = allLessons.slice().reverse().map(d => ({
+    date: d,
+    progress: progress.filter(p => p.date === d).map(p => ({
+      book: bookTitle(p.bookId), code: p.code, name: unitName(p.bookId, p.code), memo: p.memo, done: p.done,
+    })),
+    tasks: tasks.filter(t => t.date === d),
+  }));
   return {
     student: {id: sid, name: str_(student['이름']), grade: str_(student['학년']), school: str_(student['학교'])},
+    attendance: attendance_(allLessons.filter(d => !cycleStart || d >= cycleStart), 8),
+    history: history,
     today: today,
     next: nextClass_(db.schedule, sid, today),
     lastProgress: {
@@ -317,6 +331,12 @@ function taskRate_(tasks) {
   });
   const total = full + part + miss;
   return total ? {rate: (full + part * 0.5) / total, full: full, part: part, miss: miss} : null;
+}
+
+function attendance_(dates, size) {
+  const n = dates.length;
+  const pos = n ? ((n - 1) % size) + 1 : 0;
+  return {count: n, size: size, round: Math.ceil(n / size), pos: pos, cycleDates: dates.slice(n - pos)};
 }
 
 function nextClass_(schedule, sid, today) {

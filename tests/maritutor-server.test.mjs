@@ -116,6 +116,15 @@ assert.equal(call({action: 'updateTask', token: student.token, studentId: 'S01',
 r = call({action: 'deleteTask', token: teacher, studentId: 'S01', id: t2.id});
 assert.equal(r.view.taskRate.rate, 1);
 
+// 출석: 진도·과제가 있는 날(오늘까지)을 수업한 날로 셈, 8회 단위
+const att = call({action: 'student', token: teacher, studentId: 'S01'}).view;
+assert.equal(att.attendance.count, 2);
+assert.equal(att.attendance.pos, 2);
+assert.deepEqual(att.history.map(h => h.date), [att.today, '2026-01-05']);
+assert.equal(context.attendance_(Array.from({length: 9}, (_, i) => 'd' + i), 8).pos, 1);
+assert.equal(context.attendance_(Array.from({length: 9}, (_, i) => 'd' + i), 8).round, 2);
+assert.equal(context.attendance_(Array.from({length: 8}, (_, i) => 'd' + i), 8).pos, 8);
+
 // 핀을 바꾸면 기존 로그인은 끊김
 sheets['계정'].data[2][0] = '5555';
 assert.equal(call({action: 'home', token: student.token}).relogin, true);

@@ -164,3 +164,28 @@ textarea.text { min-height: 64px; resize: vertical; }
 input.date { width: auto; min-height: 32px; padding: 3px 6px; }
 .edit-task { grid-template-columns: 1fr; }
 .savebar label { display: flex; align-items: center; gap: 4px; margin-right: auto; }
+
+/* HOME 강조·보고서 */
+.card.hl { border-color: var(--brand); box-shadow: inset 3px 0 0 var(--brand); }
+.memo { margin-top: 2px; padding: 3px 8px; border-radius: 6px; background: var(--bg); font-size: .86rem; }
+.att { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.att-dots { display: grid; grid-template-columns: repeat(8, 14px); gap: 5px; }
+.att-dots i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--brand); }
+.att-dots i.full { background: var(--brand); }
+.chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+.chip { padding: 1px 7px; border-radius: 6px; background: var(--brand-soft); color: var(--brand); font-size: .8rem; font-weight: 600; }
+.ugrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 4px; margin: 2px 0 10px; }
+.ucell { display: grid; grid-template-columns: auto 1fr; gap: 0 5px; padding: 5px 7px; border-radius: 6px; border: 1px solid var(--line); font-size: .8rem; line-height: 1.35; }
+.ucell span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ucell em { grid-column: 1 / -1; font-style: normal; font-size: .74rem; font-weight: 700; }
+.ucell.done { background: var(--brand); border-color: var(--brand); color: #fff; }
+.ucell.doing { background: var(--brand-soft); border-color: var(--brand); color: var(--brand); }
+.ucell.todo { color: var(--sub); }
+@media (prefers-color-scheme: dark) { .ucell.done { color: #10161e; } }
+.ulegend { display: flex; gap: 12px; }
+.ulegend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; border: 1px solid var(--brand); }
+.ulegend i.done { background: var(--brand); }
+.ulegend i.doing { background: var(--brand-soft); }
+.ulegend i.todo { background: transparent; border-color: var(--line); }
+.lesson + .lesson { margin-top: 8px; padding-top: 6px; border-top: 1px dashed var(--line); }
+.lesson-date { font-size: .82rem; font-weight: 700; color: var(--brand); margin-bottom: 2px; }
