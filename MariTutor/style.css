@@ -628,3 +628,47 @@ body.mc .hero-bar i, body.mc .bar i {
     repeating-linear-gradient(90deg, transparent 0 calc(var(--seg) - 2px), #2f6a12 calc(var(--seg) - 2px) var(--seg)),
     linear-gradient(#c8f58c 0 25%, #8fdc4a 25% 65%, #5fae26 65%);
 }
+
+/* 목차별 진도: 선생님 화면에서만 완료한 단원은 취소선 + 연한 글자 (학생 화면은 원래대로) */
+body:not(.mc) .ucell.done { background: transparent !important; border-color: var(--line) !important; color: var(--sub) !important; opacity: .6; }
+body:not(.mc) .ucell.done b, body:not(.mc) .ucell.done span, body:not(.mc) .ucell.done em { color: inherit !important; text-decoration: line-through; text-decoration-thickness: 1.5px; }
+
+/* 선생님 진도 기록: 단원(고르는 줄)과 메모(입력칸)를 확실히 다르게 */
+.upick { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; background: transparent; border: 0; padding: 10px 2px; font: inherit; font-size: 1rem; color: var(--ink); cursor: pointer; }
+.upick .box { width: 20px; height: 20px; flex: none; border: 2px solid var(--g1); border-radius: 5px; display: grid; place-items: center; }
+.upick.on .box { background: var(--em1); border-color: var(--em1); }
+.upick.on .box::after { content: ""; width: 5px; height: 9px; border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg) translate(-1px,-1px); }
+.upick.on { color: var(--em); font-weight: 700; }
+.newlog { display: grid; grid-template-columns: 1fr; gap: 6px; padding: 10px 12px; margin: 0 0 8px 30px; border-left: 3px solid var(--em2); background: var(--card); }
+.newlog .lbl { font-size: .78rem; font-weight: 700; color: var(--em); }
+.newlog .memo-in { background: #fff; border: 1.5px solid var(--g1); border-radius: 8px; }
+@media (prefers-color-scheme: dark) { .newlog .memo-in { background: #1c1c1e; } }
+.logrow { display: flex; align-items: center; gap: 8px; margin-left: 30px; padding: 4px 0; font-size: .86rem; color: var(--sub2); }
+.logrow .ld { flex: none; color: var(--sub); }
+.logrow .lm { flex: 1; min-width: 0; }
+.logrow .lm i { color: var(--sub); font-style: normal; }
+.logrow .btn.small { padding: 3px 9px; font-size: .76rem; }
+.btn.danger { color: #c0392b; }
+.datepick { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.datepick > span { margin-right: 2px; }
+.datepick .btn.small { padding: 5px 10px; }
+.datepick input[type=date] { max-width: 160px; }
+.savebar .datepick { flex: 1; }
+/* 작은 달력: 수업한 날만 누를 수 있음 */
+.cal { width: 100%; max-width: 260px; }
+.cal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+.cal-head b { font-size: .85rem; }
+.cal-nav { width: 26px; height: 26px; border: 0; background: transparent; font-size: 1.1rem; color: var(--sub2); cursor: pointer; }
+.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; text-align: center; }
+.cal-grid em { font-style: normal; font-size: .68rem; color: var(--sub); }
+.cal-grid button { height: 30px; border: 0; border-radius: 8px; background: var(--em3); color: var(--em); font: inherit; font-size: .82rem; font-weight: 700; cursor: pointer; }
+.cal-grid button:disabled { background: transparent; color: var(--g1); font-weight: 400; cursor: default; }
+.cal-grid button.today:not(.on) { box-shadow: inset 0 0 0 1.5px var(--em1); }
+.cal-grid button.on { background: #3a3a3a; color: #fff; }
+.savebar .cal { flex: none; }
+label.check.small-check { font-size: .86rem; gap: 8px; min-height: 0; }
+label.check.small-check input { width: 20px; height: 20px; }
+.first-day { margin-left: 8px; font-size: .74rem; font-weight: 500; color: var(--sub); letter-spacing: 0; }
+.cal-grid { grid-auto-rows: 30px; align-items: stretch; }
+.cal-grid em { line-height: 30px; }
+label.check.small-check input:not(:checked)::after { opacity: 0; }

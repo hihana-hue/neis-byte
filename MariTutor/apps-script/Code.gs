@@ -403,7 +403,15 @@ function startCycle_(req) {
   return withLock_(() => {
     const row = rows_('학생').find(s => str_(s['학생ID']) === sid);
     if (!row) throw new Error('학생 정보를 찾을 수 없습니다.');
-    setCells_('학생', row._row, {'회차시작일': date});
+    // 체크 풀기(on:false): 이 날로 바꾸기 전 회차시작일로 되돌림
+    const props = PropertiesService.getScriptProperties(), key = 'prevCycle_' + sid;
+    const cur = date_(row['회차시작일']);
+    if (req.on === false) {
+      if (cur === date) { setCells_('학생', row._row, {'회차시작일': props.getProperty(key) || ''}); props.deleteProperty(key); }
+    } else if (cur !== date) {
+      props.setProperty(key, cur || '');
+      setCells_('학생', row._row, {'회차시작일': date});
+    }
     return {view: studentView_(db_(), sid)};
   });
 }

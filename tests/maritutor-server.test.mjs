@@ -135,6 +135,11 @@ assert.equal(att.cycleStart, '2026-01-12');
 assert.equal(att.attendance.count, 1, '회차시작일부터 다시 셈');
 assert.equal(call({action: 'setAttendance', token: student.token, studentId: 'S01', date: '2026-01-05', present: true}).ok, false);
 assert.equal(call({action: 'home', token: teacher}).students[0].attendance.pos, 1);
+// 새 회차 체크 풀기: 이전 회차시작일로 되돌림
+att = call({action: 'startCycle', token: teacher, studentId: 'S01', date: '2026-01-05'}).view;
+assert.equal(att.cycleStart, '2026-01-05');
+att = call({action: 'startCycle', token: teacher, studentId: 'S01', date: '2026-01-05', on: false}).view;
+assert.equal(att.cycleStart, '2026-01-12');
 assert.equal(context.attendance_(Array.from({length: 9}, (_, i) => 'd' + i), 8).pos, 1);
 assert.equal(context.attendance_(Array.from({length: 9}, (_, i) => 'd' + i), 8).round, 2);
 assert.equal(context.attendance_(Array.from({length: 8}, (_, i) => 'd' + i), 8).pos, 8);

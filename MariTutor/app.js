@@ -115,20 +115,26 @@
       try {
         const j = await api('login', {pin: pin});
         S.token = j.token; S.me = j.me; save(KEY.token, j.token); save(KEY.me, JSON.stringify(j.me));
+        try { localStorage.setItem('mt_pinlen', String(pin.length)); } catch (_) {}
         await start();
       } catch (e) { pin = ''; dots(); $('err').textContent = e.message; }
     });
+    // 이 기기에서 한 번 로그인했으면 그 자리수를 기억해 두고, 다 누르면 확인 없이 바로 들어갑니다.
+    // (핀 자리수는 기기에만 저장. 처음 쓰는 기기에서는 확인을 한 번 눌러야 합니다.)
+    let known = 0;
+    try { known = Number(localStorage.getItem('mt_pinlen')) || 0; } catch (_) {}
+    const auto = () => { if (known >= 4 && pin.length === known) submit($('pad').querySelector('[data-n=ok]')); };
     $('pad').onclick = e => {
       const b = e.target.closest('button'); if (!b) return;
       const n = b.dataset.n;
       if (n === 'del') pin = pin.slice(0, -1);
       else if (n === 'ok') return submit(b);
       else if (pin.length < 12) pin += n;
-      dots();
+      dots(); if (n !== 'del') auto();
     };
     document.onkeydown = e => {
       if (!$('pad')) { document.onkeydown = null; return; }
-      if (/^\d$/.test(e.key) && pin.length < 12) { pin += e.key; dots(); }
+      if (/^\d$/.test(e.key) && pin.length < 12) { pin += e.key; dots(); auto(); }
       else if (e.key === 'Backspace') { pin = pin.slice(0, -1); dots(); }
       else if (e.key === 'Enter') submit($('pad').querySelector('[data-n=ok]'));
     };
@@ -299,12 +305,13 @@
   function reportHTML(v) {
     if (!v.attendance || !v.history) return '<p class="err">서버를 새 버전으로 다시 배포해야 보고서가 보입니다.</p>';
     const a = v.attendance;
+    const firstDay = (v.attendedDates || [])[0] || '';
     const dots = Array.from({length: a.size}, (_, i) => `<i class="${i < a.pos ? 'full' : ''}"></i>`).join('');
     const attend = a.count
       ? (a.size === 8 && document.body.classList.contains('mc')
-        ? `<div class="att-box">${craftHTML(a.pos, a.size)}<div class="big">${a.pos}/${a.size}회</div><div class="muted small">${a.round}번째 ${a.size}회 과정 · 누적 ${a.count}회</div>
+        ? `<div class="att-box">${craftHTML(a.pos, a.size)}<div class="big">${a.pos}/${a.size}회${firstDay ? `<small class="first-day">최초 수업 ${md(firstDay)}</small>` : ''}</div>
           <div class="chips">${a.cycleDates.map((d, i) => `<span class="chip">${i + 1}회 ${md(d)}</span>`).join('')}</div></div>`
-        : `<div class="att"><div><div class="big">${a.pos}/${a.size}회</div><div class="muted small">${a.round}번째 ${a.size}회 과정 · 누적 ${a.count}회</div></div>
+        : `<div class="att"><div><div class="big">${a.pos}/${a.size}회${firstDay ? `<small class="first-day">최초 수업 ${md(firstDay)}</small>` : ''}</div></div>
           <div class="att-dots" aria-hidden="true">${dots}</div></div>
           <div class="chips">${a.cycleDates.map((d, i) => `<span class="chip">${i + 1}회 ${md(d)}</span>`).join('')}</div>`)
       : '<div class="muted">아직 출석 기록이 없습니다.</div>';
@@ -619,6 +626,36 @@
   }
 
   // ② 진도 기록
+  // 수업 날짜: 작은 달력. 수업한 날(출석 체크한 날)과 오늘, 다음 수업 날만 누를 수 있음.
+  const calMonth = {};
+  function classDays(v, cur) {
+    const set = {};
+    [v.today].concat(v.attendedDates || [], v.next ? [v.next.date] : [], cur ? [cur] : []).forEach(d => { if (d) set[d] = 1; });
+    return set;
+  }
+  function dateBar(v, cur, id) {
+    const ok = classDays(v, cur);
+    const ym = calMonth[id] || cur.slice(0, 7);
+    calMonth[id] = ym;
+    const [y, m] = ym.split('-').map(Number);
+    const first = new Date(y, m - 1, 1).getDay(), days = new Date(y, m, 0).getDate();
+    const pad = n => String(n).padStart(2, '0');
+    const cells = Array.from({length: first}, () => '<i></i>').concat(Array.from({length: days}, (_, k) => {
+      const d = `${y}-${pad(m)}-${pad(k + 1)}`;
+      return `<button type="button" class="${d === cur ? 'on' : ''}${d === v.today ? ' today' : ''}" data-d="${d}" ${ok[d] ? '' : 'disabled'}>${k + 1}</button>`;
+    })).join('');
+    return `<div class="cal" id="${id}"><div class="cal-head"><span class="small muted">수업 날짜 <b>${md(cur)}</b></span>
+      <span><button type="button" class="cal-nav" data-mv="-1" aria-label="이전 달">‹</button><b>${m}월</b><button type="button" class="cal-nav" data-mv="1" aria-label="다음 달">›</button></span></div>
+      <div class="cal-grid">${'일월화수목금토'.split('').map(w => `<em>${w}</em>`).join('')}${cells}</div></div>`;
+  }
+  function bindDateBar(id, set, redraw) {
+    const box = $(id); if (!box) return;
+    box.querySelectorAll('[data-d]').forEach(b => { b.onclick = () => set(b.dataset.d); });
+    box.querySelectorAll('[data-mv]').forEach(b => { b.onclick = () => {
+      const [y, m] = calMonth[id].split('-').map(Number), t = new Date(y, m - 1 + Number(b.dataset.mv), 1);
+      calMonth[id] = t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0'); redraw();
+    }; });
+  }
   function paneProgress() {
     const v = S.view;
     if (!v.books.length) { pane().innerHTML = '<p class="muted">수강책이 없습니다.</p>'; return; }
@@ -632,24 +669,26 @@
         ? `<div class="edit" data-log="${esc(l.id)}"><input type="date" class="text date" data-edate value="${esc(l.date)}">
             <input class="text" data-ememo value="${esc(l.memo)}" placeholder="메모 (선택)" maxlength="200">
             <button class="btn small ${l.done ? 'on' : ''}" data-edone>단원 완료</button>
-            <button class="btn small primary" data-esave>저장</button><button class="btn small ghost" data-edel>삭제</button>
+            <button class="btn small primary" data-esave>저장</button>
             <button class="btn small ghost" data-ecancel>취소</button></div>`
-        : `<button class="log" data-open="${esc(l.id)}" title="눌러서 고치기"><span>${md(l.date)}</span>${l.memo ? '<span>' + esc(l.memo) + '</span>' : ''}${l.done ? '<span class="tag done">완료</span>' : ''}<span class="pen">✎</span></button>`).join('');
+        : `<div class="logrow"><span class="ld">${md(l.date)}</span><span class="lm">${l.memo ? esc(l.memo) : '<i>메모 없음</i>'}</span>${l.done ? '<span class="tag done">완료</span>' : ''}
+            <button class="btn small ghost" data-open="${esc(l.id)}">수정</button><button class="btn small ghost danger" data-del="${esc(l.id)}">삭제</button></div>`).join('');
       return head + `<div class="unit" data-code="${esc(u.code)}">
-        <button class="btn ${pick ? 'on' : ''}" data-pick>${esc(u.code)}. ${esc(u.name)}${u.done ? ' ✓' : ''}</button>
-        <div class="side">${pick ? `<div class="edit"><input class="text" data-memo placeholder="한 것 메모 (선택)" value="${esc(pick.memo)}" maxlength="200">
+        <button class="upick ${pick ? 'on' : ''}" data-pick aria-pressed="${pick ? 'true' : 'false'}"><i class="box"></i><b>${esc(u.code)}</b> ${esc(u.name)}${u.done ? ' <span class="tag done">완료한 단원</span>' : ''}</button>
+        <div class="side">${pick ? `<div class="edit newlog"><label class="lbl">오늘 한 곳</label><input class="text memo-in" data-memo placeholder="예: 유형 1~6, 개념 정리" value="${esc(pick.memo)}" maxlength="200">
           <button class="btn small ${pick.done ? 'on' : ''}" data-done>단원 완료</button></div>` : ''}
           <div class="logs">${logs || (u.counts ? '' : '<span>진도율 제외</span>')}</div></div></div>`;
     }).join('');
     const picked = Object.keys(S.picks).filter(k => k.indexOf(book.id + '|') === 0);
     pane().innerHTML = help('① 수업한 단원 버튼을 누르고 ② 필요하면 한 것을 메모하고 ③ 그 단원을 다 끝냈으면 <b>단원 완료</b>를 누른 뒤 ④ <b>진도 저장</b>. ' +
-        '진도율은 <b>단원 완료</b>한 단원 수로 계산합니다. 지난 기록(✎)을 누르면 날짜·메모·완료를 고치거나 지울 수 있습니다.') +
+        '진도율은 <b>단원 완료</b>한 단원 수로 계산합니다. 지난 기록은 <b>수정</b>·<b>삭제</b> 버튼으로 바로 고치거나 지웁니다.') +
       `${v.books.length > 1 ? `<div class="row" style="margin-bottom:8px">${v.books.map(b =>
         `<button class="btn small ${b.id === book.id ? 'on' : ''}" data-book="${esc(b.id)}">${esc(b.title)}</button>`).join('')}</div>` : ''}
+      <div class="row datebar">${dateBar(v, S.progDate, 'progDate')}</div>
       <section class="card"><h2>${esc(book.title)} · 진도율 ${pct(book.rate)}</h2>${units}</section>
-      <div class="savebar">${picked.length ? '' : '<p class="why">수업한 단원을 고르면 저장할 수 있어요</p>'}<label class="small muted">수업 날짜 <input type="date" class="text date" id="progDate" value="${esc(S.progDate)}"></label>
-        <button class="btn primary" id="saveProg" ${picked.length ? '' : 'disabled'}>진도 저장${picked.length ? ' (' + picked.length + ')' : ''}</button></div>`;
-    $('progDate').onchange = e => { S.progDate = e.target.value || v.today; };
+      <div class="savebar">${picked.length ? '' : '<p class="why">수업한 단원을 고르면 저장할 수 있어요</p>'}
+        <button class="btn primary" id="saveProg" ${picked.length ? '' : 'disabled'}>${md(S.progDate)} 진도 저장${picked.length ? ' (' + picked.length + ')' : ''}</button></div>`;
+    bindDateBar('progDate', d => { S.progDate = d; paneProgress(); }, paneProgress);
     pane().querySelectorAll('[data-book]').forEach(b => { b.onclick = () => { S.book = b.dataset.book; paneProgress(); }; });
     pane().querySelectorAll('.unit').forEach(row => {
       const key = book.id + '|' + row.dataset.code;
@@ -665,6 +704,10 @@
       if (done) done.onclick = () => { S.picks[key].done = !S.picks[key].done; done.classList.toggle('on', S.picks[key].done); };
     });
     pane().querySelectorAll('[data-open]').forEach(b => { b.onclick = () => { S.edit = b.dataset.open; paneProgress(); }; });
+    pane().querySelectorAll('[data-del]').forEach(b => { b.onclick = () => run(b, async () => {
+      applyView(await api('deleteProgress', {studentId: S.sid, id: b.dataset.del}));
+      toast('기록을 지웠습니다.');
+    }); });
     const ed = pane().querySelector('[data-log]');
     if (ed) {
       const id = ed.dataset.log;
@@ -674,11 +717,6 @@
         applyView(await api('updateProgress', {studentId: S.sid, id: id, date: ed.querySelector('[data-edate]').value,
           memo: ed.querySelector('[data-ememo]').value, done: ed.querySelector('[data-edone]').classList.contains('on')}));
         toast('기록을 고쳤습니다.');
-      });
-      ed.querySelector('[data-edel]').onclick = e => run(e.currentTarget, async () => {
-        if (!confirm('이 진도 기록을 지울까요?')) return;
-        applyView(await api('deleteProgress', {studentId: S.sid, id: id}));
-        toast('기록을 지웠습니다.');
       });
     }
     $('saveProg').onclick = () => run($('saveProg'), async () => {
@@ -705,13 +743,12 @@
     const present = (v.attendedDates || []).indexOf(d) >= 0;
     pane().innerHTML = help('① 수업 날짜를 확인하고 ② <b>출석 체크</b>를 누르세요. 과제를 내도 출석 체크를 안 하면 출석으로 세지 않습니다. ' +
         '③ 과제를 적고 <b>과제 추가</b>. 아래 목록의 <b>수정</b>으로 날짜·내용을 고치거나 지울 수 있습니다.') +
-      `<div class="row datebar"><label class="small muted">수업 날짜 <input type="date" class="text date" id="taskDate" value="${esc(d)}"></label>
-        ${d !== v.today ? '<button class="btn small" id="toToday">오늘로</button>' : ''}</div>
+      `<div class="row datebar">${dateBar(v, d, 'taskDate')}</div>
       <section class="card"><div class="att"><div><h2 style="margin:0 0 2px">출석</h2>
           <div><b>${md(d)}</b> ${present ? '<span class="tag 완료">출석함</span>' : '<span class="tag 미검사">체크 안 함</span>'}</div>
           <div class="muted small">이번 회차 ${att.pos}/${att.size}회 · ${v.cycleStart ? '회차 시작 ' + md(v.cycleStart) : '회차 시작일 없음(처음부터 셈)'}</div></div>
         <div class="row">${present ? '<button class="btn" id="attOff">출석 취소</button>' : '<button class="btn primary" id="attOn">출석 체크</button>'}
-          <button class="btn small" id="newCycle">이 날부터 새 회차</button></div></div></section>
+          <label class="check small-check"><input type="checkbox" id="newCycle" ${v.cycleStart === d ? 'checked' : ''}><span>이 날부터 새 회차</span></label></div></div></section>
       <section class="card" style="margin-top:10px"><h2>새 과제</h2>
         <textarea class="text" id="taskText" maxlength="300" placeholder="예) 자이스토리 B 유형 03~05"></textarea>
         ${v.recentTaskTexts.length ? `<div class="muted small" style="margin:8px 0 4px">자주 내는 과제 (누르면 위 칸에 채워짐)</div>
@@ -719,19 +756,21 @@
         <div class="row" style="justify-content:flex-end;margin-top:8px"><span class="small muted">${md(d)}에 낸 과제로 저장</span>
           <button class="btn primary" id="addTask">과제 추가</button></div></section>
       <section class="card" style="margin-top:10px"><h2>낸 과제 전체</h2>${list || '<p class="muted" style="margin:0">아직 없습니다.</p>'}</section>`;
-    $('taskDate').onchange = e => { S.taskDate = e.target.value || v.today; paneTask(); };
-    if ($('toToday')) $('toToday').onclick = () => { S.taskDate = v.today; paneTask(); };
+    bindDateBar('taskDate', d => { S.taskDate = d; paneTask(); }, paneTask);
     const attend = (btn, on) => run(btn, async () => {
       applyView(await api('setAttendance', {studentId: S.sid, date: d, present: on}));
       toast(md(d) + (on ? ' 출석으로 체크했습니다.' : ' 출석을 취소했습니다.'));
     });
     if ($('attOn')) $('attOn').onclick = () => attend($('attOn'), true);
     if ($('attOff')) $('attOff').onclick = () => attend($('attOff'), false);
-    $('newCycle').onclick = () => run($('newCycle'), async () => {
-      if (!confirm(md(d) + '부터 새 8회 과정을 시작할까요?\n이 날짜 전의 출석은 이번 회차에서 빠집니다.')) return;
-      applyView(await api('startCycle', {studentId: S.sid, date: d}));
-      toast('새 회차를 시작했습니다.');
-    });
+    $('newCycle').onchange = e => {
+      const cb = e.currentTarget, on = cb.checked;
+      cb.disabled = true;
+      api('startCycle', {studentId: S.sid, date: d, on: on})
+        .then(j => { applyView(j); toast(on ? md(d) + '부터 새 회차를 셉니다.' : '새 회차를 취소했습니다.'); })
+        .catch(err => { cb.checked = !on; if (!err.handled) toast(err.message); })
+        .finally(() => { if (cb.isConnected) cb.disabled = false; });
+    };
     pane().querySelectorAll('[data-recent]').forEach(b => { b.onclick = () => { $('taskText').value = v.recentTaskTexts[b.dataset.recent]; $('taskText').focus(); }; });
     $('addTask').onclick = () => run($('addTask'), async () => {
       const text = $('taskText').value.trim();
