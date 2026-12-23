@@ -28,7 +28,7 @@
   <div class="sp-box">
     <img class="sp-icon" src="./book-quill.svg" alt="" width="72" height="72">
     <div class="sp-name">학습일지</div>
-    <div class="sp-dots"><i></i><i></i><i></i></div>
+    <div class="sp-hearts"><i></i><i></i><i></i></div>
   </div>
 </div>
 <style>
@@ -41,10 +41,10 @@
 #splash .c1{top:16%;left:-6%;width:150px;height:22px}
 #splash .c2{top:28%;right:-4%;width:110px;height:18px}
 #splash .sp-name{margin-top:14px;text-shadow:2px 2px 0 rgba(40,70,110,.35);font:800 26px/1.1 "Pretendard Variable",Pretendard,-apple-system,"Apple SD Gothic Neo",sans-serif;letter-spacing:-.03em}
-#splash .sp-dots{display:flex;gap:10px;margin-top:24px}
-#splash .sp-dots i{width:9px;height:9px;border-radius:50%;background:#fff;opacity:.25;animation:spDot 1.2s infinite}
-#splash .sp-dots i:nth-child(2){animation-delay:.3s}#splash .sp-dots i:nth-child(3){animation-delay:.6s}
-@keyframes spDot{0%,15%{opacity:.25}25%,85%{opacity:1}100%{opacity:.25}}
+#splash .sp-hearts{display:flex;gap:8px;margin-top:22px}
+#splash .sp-hearts i{width:21px;height:18px;background:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 7 6' shape-rendering='crispEdges'><rect x='1' y='0' width='1' height='1' fill='%233a0d0d'/><rect x='2' y='0' width='1' height='1' fill='%233a0d0d'/><rect x='4' y='0' width='1' height='1' fill='%233a0d0d'/><rect x='5' y='0' width='1' height='1' fill='%233a0d0d'/><rect x='0' y='1' width='1' height='1' fill='%233a0d0d'/><rect x='1' y='1' width='1' height='1' fill='%23ffb3b3'/><rect x='2' y='1' width='1' height='1' fill='%23e5383b'/><rect x='3' y='1' width='1' height='1' fill='%233a0d0d'/><rect x='4' y='1' width='1' height='1' fill='%23e5383b'/><rect x='5' y='1' width='1' height='1' fill='%23e5383b'/><rect x='6' y='1' width='1' height='1' fill='%233a0d0d'/><rect x='0' y='2' width='1' height='1' fill='%233a0d0d'/><rect x='1' y='2' width='1' height='1' fill='%23e5383b'/><rect x='2' y='2' width='1' height='1' fill='%23e5383b'/><rect x='3' y='2' width='1' height='1' fill='%23e5383b'/><rect x='4' y='2' width='1' height='1' fill='%23e5383b'/><rect x='5' y='2' width='1' height='1' fill='%23e5383b'/><rect x='6' y='2' width='1' height='1' fill='%233a0d0d'/><rect x='1' y='3' width='1' height='1' fill='%233a0d0d'/><rect x='2' y='3' width='1' height='1' fill='%23e5383b'/><rect x='3' y='3' width='1' height='1' fill='%23e5383b'/><rect x='4' y='3' width='1' height='1' fill='%23e5383b'/><rect x='5' y='3' width='1' height='1' fill='%233a0d0d'/><rect x='2' y='4' width='1' height='1' fill='%233a0d0d'/><rect x='3' y='4' width='1' height='1' fill='%23e5383b'/><rect x='4' y='4' width='1' height='1' fill='%233a0d0d'/><rect x='3' y='5' width='1' height='1' fill='%233a0d0d'/></svg>") center/contain no-repeat;image-rendering:pixelated;opacity:0;transform:scale(.6);animation:spHeart 1.8s infinite}
+#splash .sp-hearts i:nth-child(2){animation-delay:.3s}#splash .sp-hearts i:nth-child(3){animation-delay:.6s}
+@keyframes spHeart{0%{opacity:0;transform:scale(.6)}15%{opacity:1;transform:scale(1.08)}22%,80%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(1)}}
 </style>
 <script>
 /* 첫 화면이 그려지면 로딩 화면을 걷어 냅니다 (최소 0.6초, 최대 8초) */
