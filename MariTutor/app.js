@@ -150,6 +150,22 @@
     clearLogin(); renderLogin();
   }
 
+  /* ---------- 툴팁: 그래프 점 ---------- */
+  function showTip(dot) {
+    document.querySelectorAll('.tip').forEach(t => t.remove());
+    if (!dot) return;
+    const wrap = dot.closest('.gwrap'), r = dot.getBoundingClientRect(), w = wrap.getBoundingClientRect();
+    const tip = document.createElement('div');
+    tip.className = 'tip'; tip.innerHTML = dot.dataset.tip;
+    const left = r.left + r.width / 2 - w.left;
+    tip.style.left = Math.min(Math.max(left, 70), w.width - 70) + 'px';
+    tip.style.top = (r.top + r.height / 2 - w.top) + 'px';
+    wrap.appendChild(tip);
+  }
+  document.addEventListener('click', e => showTip(e.target.closest('.g-hit')));
+  document.addEventListener('mouseover', e => { const d = e.target.closest('.g-hit'); if (d) showTip(d); });
+  document.addEventListener('mouseout', e => { if (e.target.closest('.g-hit')) showTip(null); });
+
   /* ---------- 시작 ---------- */
   // 이 기기에 로그인이 남아 있으면 핀 없이 바로 그 사람 화면으로 갑니다.
   async function start(unlocked) {
@@ -317,8 +333,20 @@
         <div class="row" style="margin-top:6px">${(v.schoolYears || []).map(y => `<button class="btn small ${F.year === y ? 'on' : ''}" data-year="${y}">${y}</button>`).join('')}</div></section>
       ${(v.gradeSubjects || []).map(sub => `<section class="card" style="margin-top:10px"><h2>${esc(sub)}</h2>
         ${rowHTML(sub, '내신')}${rowHTML(sub, '모의고사')}</section>`).join('')}
-      <div class="savebar"><button class="btn primary" id="gSave">저장하기</button></div></div>`;
-    $('gSchool').oninput = e => { F.school = e.target.value; };
+      <div class="savebar"><p class="why" id="gWhy"></p><button class="btn primary" id="gSave">저장하기</button></div></div>`;
+    // 못 누르는 이유를 버튼 바로 위에 보여 줌
+    const why = () => {
+      if (!F.school.trim()) return '학교 이름을 적으면 저장할 수 있어요';
+      if (!F.year) return '학년을 고르면 저장할 수 있어요';
+      for (const k of Object.keys(F.rows)) {
+        const r = F.rows[k]; const [sub, kind] = k.split('|');
+        if (!r.none && (!r.exam || !r.grade)) return `${sub} ${kind}: 시험과 등급을 고르거나 '아직 없음'을 눌러 주세요`;
+      }
+      return '';
+    };
+    const syncWhy = () => { const w = why(); $('gWhy').textContent = w; $('gWhy').hidden = !w; $('gSave').disabled = !!w; };
+    syncWhy();
+    $('gSchool').oninput = e => { F.school = e.target.value; syncWhy(); };
     main.querySelectorAll('[data-year]').forEach(b => { b.onclick = () => { F.year = b.dataset.year; renderGradeForm(); }; });
     main.querySelectorAll('[data-row]').forEach(el => {
       const r = F.rows[el.dataset.row];
@@ -357,11 +385,17 @@
       <text x="${L - 6}" y="${y(g)}" class="g-axis" text-anchor="end" dominant-baseline="central">${g}등급</text>`).join('');
     const line = list.length > 1 ? `<polyline class="g-line" points="${list.map((p, i) => x(i) + ',' + y(p.grade)).join(' ')}"/>` : '';
     const showLabel = i => list.length <= 6 || i === 0 || i === list.length - 1;
+    const tipOf = (p, i) => {
+      const prev = list[i - 1], d = prev ? prev.grade - p.grade : 0;
+      const chg = !prev ? '<span class="muted">처음 입력</span>' : d > 0 ? `<span class="up">▲ ${d}등급</span> <span class="muted">이전 대비</span>`
+        : d < 0 ? `<span class="down">▼ ${-d}등급</span> <span class="muted">이전 대비</span>` : '<span class="muted">이전과 같음</span>';
+      return `<span class="muted">${esc(p.exam)}</span><br><b>${p.grade}등급</b>${p.raw != null ? ' · ' + p.raw + '점' : ''}<br>${chg}`;
+    };
     const dots = list.map((p, i) => `<g><circle class="g-dot" cx="${x(i)}" cy="${y(p.grade)}" r="4.5"/>
-      <circle cx="${x(i)}" cy="${y(p.grade)}" r="12" fill="transparent"><title>${esc(p.exam)} · ${p.grade}등급${p.raw != null ? ' · ' + p.raw + '점' : ''} (${md(p.date)} 입력)</title></circle>
+      <circle class="g-hit" cx="${x(i)}" cy="${y(p.grade)}" r="14" fill="transparent" data-tip="${esc(tipOf(p, i))}"/>
       ${showLabel(i) ? `<text x="${x(i)}" y="${y(p.grade) - 9}" class="g-val" text-anchor="middle">${p.grade}</text>` : ''}
       ${showLabel(i) ? `<text x="${x(i)}" y="${H - 8}" class="g-axis" text-anchor="middle">${esc(p.exam.replace(' 모의고사', '모의'))}</text>` : ''}</g>`).join('');
-    return `<svg class="gchart" viewBox="0 0 ${W} ${H}" role="img" aria-label="등급 변화">${grid}${line}${dots}</svg>`;
+    return `<div class="gwrap"><svg class="gchart" viewBox="0 0 ${W} ${H}" role="img" aria-label="등급 변화">${grid}${line}${dots}</svg></div>`;
   }
 
   function gradesHTML(v) {
@@ -397,6 +431,7 @@
       const b = e.target.closest('[data-tab]'); if (b) { S.tab = b.dataset.tab; renderStudent(); }
     };
     $('pane').innerHTML = S.tab === 'report' ? reportHTML(S.view) : homeHTML(S.view, true);
+    $('pane').classList.add('enter');
     // 학생 체크: 체크하면 취소줄, 풀면 취소줄 없어짐. 화면은 바로 바꾸고 저장은 뒤에서.
     $('pane').querySelectorAll('[data-self]').forEach(cb => {
       cb.onchange = () => {
@@ -458,6 +493,7 @@
       S.tab = b.dataset.tab; S.edit = ''; renderTeacherStudent();
     };
     ({home: () => { pane().innerHTML = homeHTML(S.view); }, report: paneReport, check: paneCheck, prog: paneProgress, task: paneTask})[S.tab]();
+    pane().classList.add('enter');
   }
   const pane = () => $('pane');
   function paneReport() {
@@ -488,12 +524,12 @@
         <div class="row">${['미검사', '완료', '부분', '미완료'].map(s => `<button class="btn small s-${s} ${cur === s ? 'on' : ''}" data-s="${s}">${stateLabel(s)}</button>`).join('')}</div></div>`;
     };
     const changed = Object.keys(S.checks).length;
-    pane().innerHTML = help('과제마다 결과 버튼을 누르고 <b>검사 저장</b>을 누르세요. 낸 날짜나 내용을 고치려면 <b>출석·과제</b> 탭에서 고칩니다.') +
+    pane().innerHTML = help('낸 날짜·내용은 <b>출석·과제</b> 탭에서 고칩니다.') +
       `<section class="card"><h2>검사할 과제 ${v.pendingTasks.length}개</h2>${v.pendingTasks.length ? v.pendingTasks.map(row).join('') : '<p class="muted" style="margin:0">검사할 과제가 없습니다.</p>'}</section>
       <section class="card" style="margin-top:10px"><div class="row"><h2 class="grow" style="margin:0">이미 검사한 과제 (결과 고치기)</h2>
         <button class="btn small" id="toggleChecked">${S.showChecked ? '접기' : '펼치기'}</button></div>
         ${S.showChecked ? (checked.length ? '<div style="margin-top:6px">' + checked.map(row).join('') + '</div>' : '<p class="muted" style="margin:6px 0 0">없습니다.</p>') : ''}</section>
-      <div class="savebar"><button class="btn primary" id="saveCheck" ${changed ? '' : 'disabled'}>검사 저장${changed ? ' (' + changed + ')' : ''}</button></div>`;
+      <div class="savebar">${changed ? '' : '<p class="why">결과 버튼을 하나 이상 누르면 저장할 수 있어요</p>'}<button class="btn primary" id="saveCheck" ${changed ? '' : 'disabled'}>검사 저장${changed ? ' (' + changed + ')' : ''}</button></div>`;
     $('toggleChecked').onclick = () => { S.showChecked = !S.showChecked; paneCheck(); };
     pane().querySelectorAll('.task').forEach(r => {
       r.onclick = e => {
@@ -539,7 +575,7 @@
       `${v.books.length > 1 ? `<div class="row" style="margin-bottom:8px">${v.books.map(b =>
         `<button class="btn small ${b.id === book.id ? 'on' : ''}" data-book="${esc(b.id)}">${esc(b.title)}</button>`).join('')}</div>` : ''}
       <section class="card"><h2>${esc(book.title)} · 진도율 ${pct(book.rate)}</h2>${units}</section>
-      <div class="savebar"><label class="small muted">수업 날짜 <input type="date" class="text date" id="progDate" value="${esc(S.progDate)}"></label>
+      <div class="savebar">${picked.length ? '' : '<p class="why">수업한 단원을 고르면 저장할 수 있어요</p>'}<label class="small muted">수업 날짜 <input type="date" class="text date" id="progDate" value="${esc(S.progDate)}"></label>
         <button class="btn primary" id="saveProg" ${picked.length ? '' : 'disabled'}>진도 저장${picked.length ? ' (' + picked.length + ')' : ''}</button></div>`;
     $('progDate').onchange = e => { S.progDate = e.target.value || v.today; };
     pane().querySelectorAll('[data-book]').forEach(b => { b.onclick = () => { S.book = b.dataset.book; paneProgress(); }; });
