@@ -1,32 +1,32 @@
 /* 열공노트 화면 스타일 */
 :root {
-  /* 바탕·글자는 회색 계열, 포인트는 두 색: 핫핑크(주) · 에메랄드(강조) */
-  --bg: #f2f4f6;
+  /* 애플 스타일: 흑백 위주, 색은 아주 작은 점에만 */
+  --bg: #f5f5f7;
   --card: #ffffff;
-  --ink: #191f28;
-  --sub: #8b95a1;
-  --sub2: #4e5968;
-  --line: #f2f4f6;
-  --brand: #ec5c77;      /* 포인트 1: 버튼·선택·막대 */
-  --brand-ink: #c43a56;  /* 핑크 글자 (읽기 쉬운 진한 핑크) */
-  --brand-soft: #fde8ec;
-  --accent: #076973;     /* 포인트 2: 날짜·숫자 */
-  --accent-soft: #ddefef;
-  --ok: #076973;
-  --ok-soft: #ddefef;
-  --part: #b87a0c;
-  --part-soft: #fbefd6;
-  --bad: #b8433a;
-  --bad-soft: #fbe3df;
-  --radius: 20px;
+  --ink: #1d1d1f;
+  --sub: #86868b;
+  --sub2: #424245;
+  --line: #e8e8ed;
+  --brand: #1d1d1f;      /* 버튼·선택·막대 = 검정 */
+  --brand-ink: #1d1d1f;
+  --brand-soft: #f0f0f2;
+  --accent: #1d1d1f;
+  --accent-soft: #f0f0f2;
+  --ok: #1d1d1f;  --ok-soft: #f0f0f2;     /* 원그래프: 완료 검정 */
+  --part: #8e8e93; --part-soft: #f0f0f2;  /* 부분 회색 */
+  --bad: #d1d1d6; --bad-soft: #f0f0f2;    /* 미완료 연회색 */
+  /* 작은 점에만 쓰는 포인트 색 */
+  --c-ok: #0a8f86; --c-part: #e0a030; --c-bad: #ec5c77; --c-wait: #c7c7cc;
+  --radius: 18px;
   --gap: 6px;
   font-size: 15px;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #101013; --card: #1e1e23; --ink: #f2f4f6; --sub: #7e8590; --sub2: #b0b8c1; --line: #2b2b31;
-    --brand: #ef6b84; --brand-ink: #f593a6; --brand-soft: #45222b; --accent: #43b6bf; --accent-soft: #163a3c;
-    --ok: #43b6bf; --ok-soft: #163a3c; --part: #f0b44a; --part-soft: #3d2f14; --bad: #ff8a7f; --bad-soft: #45201d;
+    --bg: #000000; --card: #1c1c1e; --ink: #f5f5f7; --sub: #98989d; --sub2: #d1d1d6; --line: #38383a;
+    --brand: #f5f5f7; --brand-ink: #f5f5f7; --brand-soft: #2c2c2e; --accent: #f5f5f7; --accent-soft: #2c2c2e;
+    --ok: #f5f5f7; --ok-soft: #2c2c2e; --part: #8e8e93; --part-soft: #2c2c2e; --bad: #48484a; --bad-soft: #2c2c2e;
+    --c-ok: #30c5b9; --c-part: #ffbf4d; --c-bad: #ff7d96; --c-wait: #636366;
   }
 }
 * { box-sizing: border-box; }
@@ -34,7 +34,7 @@ html, body { margin: 0; }
 body {
   background: var(--bg);
   color: var(--ink);
-  font-family: "Pretendard Variable", "Pretendard", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Apple SD Gothic Neo", "Pretendard Variable", "Pretendard", "Noto Sans KR", "Malgun Gothic", sans-serif;
   line-height: 1.5;
   letter-spacing: -0.01em;
   -webkit-text-size-adjust: 100%;
@@ -315,3 +315,72 @@ label.check.done span { text-decoration: line-through; color: var(--sub); }
 @media (prefers-color-scheme: dark) { .btn:disabled { background: rgba(255,255,255,.08); color: rgba(255,255,255,.35); } }
 .help { background: #e8ebee; color: var(--sub2); }
 @media (prefers-color-scheme: dark) { .help { background: #26262c; } }
+
+/* ===== 애플 스타일 ===== */
+body { letter-spacing: -0.015em; -webkit-font-smoothing: antialiased; }
+.top h1 { font-size: 1.35rem; font-weight: 700; letter-spacing: -.02em; }
+.card { border: 0 !important; box-shadow: none; }
+.card h2 { font-size: 1.15rem; font-weight: 700; letter-spacing: -.02em; }
+.today { color: var(--sub); font-weight: 500; }
+.help { background: transparent; color: var(--sub); padding: 0 4px; }
+@media (prefers-color-scheme: dark) { .help { background: transparent; } }
+.icon-btn { color: var(--ink); }
+
+/* 버튼: 회색 알약, 주 버튼은 검정 */
+.btn { border-radius: 980px; background: var(--brand-soft); color: var(--ink); border: 0; }
+.btn.on, .btn.s-미검사.on, .btn.s-완료.on, .btn.s-부분.on, .btn.s-미완료.on { background: var(--brand); color: var(--card); border: 0; }
+.btn.primary { background: var(--brand); color: var(--card); border-radius: 14px; box-shadow: none; }
+.btn:disabled { background: var(--brand-soft); color: var(--c-wait); }
+@media (prefers-color-scheme: dark) { .btn:disabled { background: #2c2c2e; color: #636366; } }
+
+/* 탭: iOS 세그먼트 */
+.tabs { background: #e8e8ed; border: 0; border-radius: 12px; padding: 3px; gap: 2px; margin-bottom: 14px; }
+@media (prefers-color-scheme: light) { .tabs { border-bottom-color: transparent; } }
+@media (prefers-color-scheme: dark) { .tabs { background: #1c1c1e; } }
+.tabs .btn { flex: 1 1 0; min-height: 34px; padding: 6px 4px; border-radius: 9px; font-size: .9rem; font-weight: 600; color: var(--sub2); box-shadow: none; background: transparent; }
+.tabs .btn.on { background: var(--card); color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+@media (prefers-color-scheme: dark) { .tabs .btn.on { background: #3a3a3c; } }
+@media (max-width: 599px) { .tabs { gap: 2px; overflow: visible; } .tabs .btn { flex: 1 1 0; padding: 6px 2px; font-size: .84rem; } }
+.count { background: var(--c-bad); }
+
+/* 상태 표시: 회색 글자 + 작은 색 점 */
+.tag, .tag.완료, .tag.done, .tag.부분, .tag.미완료, .tag.미검사, .tag.self { background: transparent; color: var(--sub2); padding: 0; font-weight: 600; font-size: .8rem; }
+.tag::before { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%; margin-right: 5px; vertical-align: 1px; background: var(--c-wait); }
+.tag.완료::before, .tag.done::before, .tag.self::before { background: var(--c-ok); }
+.tag.부분::before { background: var(--c-part); }
+.tag.미완료::before { background: var(--c-bad); }
+.tag.미검사 { color: var(--sub); }
+
+/* HOME 맨 위 */
+.hero-dd { color: var(--sub); font-weight: 600; }
+.hero-rate b, .count-pill { color: var(--ink); }
+.count-pill { color: var(--sub); font-weight: 600; }
+.hero-bar { height: 6px; }
+.hero-bar i { background: var(--ink); }
+label.check input:checked { background: var(--ink); }
+@media (prefers-color-scheme: dark) { label.check input::after { border-color: #000; } }
+.card.note .memo { color: var(--sub2); }
+
+/* 출석: 검정 점, 날짜는 회색 글자 */
+.att-dots i { border: 1.5px solid #c7c7cc; width: 12px; height: 12px; }
+.att-dots i.full { background: var(--ink); border-color: var(--ink); }
+.att-dots { grid-template-columns: repeat(8, 12px); gap: 6px; }
+.chip { background: transparent; color: var(--sub); padding: 0; font-weight: 500; margin-right: 8px; }
+
+/* 원그래프 범례·단원 칸 */
+.legend i { border-radius: 50%; width: 8px; height: 8px; }
+.ucell { border-color: var(--line); }
+.ucell.done { background: var(--ink); border-color: var(--ink); color: var(--card); }
+.ucell.doing { background: var(--card); border: 1.5px solid var(--ink); color: var(--ink); }
+.ulegend i { border-color: var(--ink); border-radius: 50%; }
+.ulegend i.doing { background: transparent; }
+.lesson-date, .chapter { color: var(--sub); }
+
+/* 성적 그래프 */
+.g-line { stroke: var(--ink); stroke-width: 1.75; }
+.g-dot { fill: var(--ink); }
+.gblock .tag.완료 { color: var(--c-ok); }
+.tip .up { color: var(--c-ok); } .tip .down { color: var(--c-bad); }
+.tabs .btn { white-space: nowrap; }
+.tabs .count { min-width: 16px; padding: 0 4px; font-size: .68rem; line-height: 16px; margin-left: 2px; }
+@media (max-width: 599px) { .tabs .btn { font-size: .8rem; padding: 6px 1px; } }
