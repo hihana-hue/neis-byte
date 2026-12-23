@@ -245,16 +245,16 @@
   }
 
   // HOME: [책 | 다음 수업] 같은 크기 두 칸 → 이번 과제(학생은 체크박스) → 지난 수업내용
-  function homeHTML(v, mine) {
+  function homeHTML(v, mine, teacherMid) {
     const active = v.books.filter(b => b.status !== '완료');
     const book = (active.length ? active : v.books)[0];
     const dd = v.next ? Math.round((new Date(v.next.date + 'T00:00:00') - new Date(v.today + 'T00:00:00')) / 864e5) : null;
     const ddText = dd === null ? '' : dd === 0 ? 'D-DAY' : 'D-' + dd;
     const hero = `<section class="hero">
       <div class="hero-main">
-        <div class="hero-label">다음 수업</div>
+        <div class="hero-label">${dd === 0 ? '오늘 수업' : '다음 수업'}</div>
         ${v.next ? `<div class="hero-date">${md(v.next.date)}</div>
-          <div class="hero-when">${esc(v.next.time)} <span class="hero-dd">${ddText}</span></div>
+          <div class="hero-when">${esc(v.next.time)}${v.next.end ? '~' + esc(v.next.end) : ''} <span class="hero-dd">${ddText}</span></div>
           ${v.next.memo ? `<div class="hero-memo">${esc(v.next.memo)}</div>` : ''}`
         : '<div class="hero-when">아직 잡히지 않았어요</div>'}
         ${book ? `<div class="hero-book"><span>${esc(book.subject)}</span> ${esc(book.title)}</div>
@@ -278,7 +278,7 @@
       : '<div class="muted">아직 기록이 없습니다.</div>';
     return `<div class="today">${longDate(v.today)}</div>
       ${hero}
-      <section class="card todo"><div class="card-head"><h2>이번 과제</h2>${ct.items.length ? `<span class="count-pill">${doneN}/${ct.items.length}</span>` : ''}</div>${tasks}</section>
+      ${teacherMid != null ? teacherMid : `<section class="card todo"><div class="card-head"><h2>이번 과제</h2>${ct.items.length ? `<span class="count-pill">${doneN}/${ct.items.length}</span>` : ''}</div>${tasks}</section>`}
       <section class="card note"><h2>지난 수업내용</h2>${last}</section>`;
   }
 
@@ -562,19 +562,20 @@
   }
 
   /* ---------- 선생님: 학생 화면 ---------- */
-  const TABS = [['home', 'HOME'], ['report', '보고서'], ['check', '숙제 검사'], ['prog', '진도 기록'], ['task', '출석·과제']];
+  const TABS = [['home', 'HOME'], ['report', '보고서'], ['prog', '진도 기록'], ['task', '출석·과제']];
   function renderTeacherStudent() {
     const v = S.view;
     setTop(v.student.name + ' ' + APP, () => run(null, async () => { const j = await api('home'); S.students = j.students; renderTeacherHome(); }));
     const pending = v.pendingTasks.length;
     main.innerHTML = `<nav class="tabs">${TABS.map(([k, label]) =>
-      `<button class="btn ${S.tab === k ? 'on' : ''}" data-tab="${k}">${label}${k === 'check' && pending ? ` <span class="count">${pending}</span>` : ''}</button>`).join('')}</nav>
+      `<button class="btn ${S.tab === k ? 'on' : ''}" data-tab="${k}">${label}${k === 'home' && pending ? ` <span class="count">${pending}</span>` : ''}</button>`).join('')}</nav>
       <div id="pane"></div>`;
     main.querySelector('.tabs').onclick = e => {
       const b = e.target.closest('[data-tab]'); if (!b) return;
       S.tab = b.dataset.tab; S.edit = ''; renderTeacherStudent();
     };
-    ({home: () => { pane().innerHTML = homeHTML(S.view); }, report: paneReport, check: paneCheck, prog: paneProgress, task: paneTask})[S.tab]();
+    if (S.tab === 'check') S.tab = 'home';
+    ({home: paneHome, report: paneReport, prog: paneProgress, task: paneTask})[S.tab]();
     pane().classList.add('enter');
   }
   const pane = () => $('pane');
@@ -595,9 +596,8 @@
   function applyView(j) { S.view = j.view; S.edit = ''; renderTeacherStudent(); }
   const help = text => `<p class="help">${text}</p>`;
 
-  // ① 숙제 검사
-  function paneCheck() {
-    const v = S.view;
+  // 숙제 검사 (선생님 HOME에 들어감)
+  function checkHTML(v) {
     const checked = v.tasks.filter(t => t.state !== '미검사').sort((a, b) => (a.checked + a.date < b.checked + b.date ? 1 : -1)).slice(0, 10);
     const row = t => {
       const cur = S.checks[t.id] || t.state;
@@ -606,19 +606,20 @@
         <div class="row">${['미검사', '완료', '부분', '미완료'].map(s => `<button class="btn small s-${s} ${cur === s ? 'on' : ''}" data-s="${s}">${stateLabel(s)}</button>`).join('')}</div></div>`;
     };
     const changed = Object.keys(S.checks).length;
-    pane().innerHTML = help('낸 날짜·내용은 <b>출석·과제</b> 탭에서 고칩니다.') +
-      `<section class="card"><h2>검사할 과제 ${v.pendingTasks.length}개</h2>${v.pendingTasks.length ? v.pendingTasks.map(row).join('') : '<p class="muted" style="margin:0">검사할 과제가 없습니다.</p>'}</section>
-      <section class="card" style="margin-top:10px"><div class="row"><h2 class="grow" style="margin:0">이미 검사한 과제 (결과 고치기)</h2>
-        <button class="btn small" id="toggleChecked">${S.showChecked ? '접기' : '펼치기'}</button></div>
-        ${S.showChecked ? (checked.length ? '<div style="margin-top:6px">' + checked.map(row).join('') + '</div>' : '<p class="muted" style="margin:6px 0 0">없습니다.</p>') : ''}</section>
-      <div class="savebar">${changed ? '' : '<p class="why">결과 버튼을 하나 이상 누르면 저장할 수 있어요</p>'}<button class="btn primary" id="saveCheck" ${changed ? '' : 'disabled'}>검사 저장${changed ? ' (' + changed + ')' : ''}</button></div>`;
-    $('toggleChecked').onclick = () => { S.showChecked = !S.showChecked; paneCheck(); };
-    pane().querySelectorAll('.task').forEach(r => {
+    return `<section class="card checkcard"><div class="card-head"><h2>숙제 검사</h2><span class="count-pill">${v.pendingTasks.length}개 남음</span></div>
+        ${v.pendingTasks.length ? v.pendingTasks.map(row).join('') : '<p class="muted" style="margin:0">검사할 과제가 없습니다.</p>'}
+        <div class="row" style="margin-top:8px"><button class="btn small ghost" id="toggleChecked">${S.showChecked ? '검사한 과제 접기' : '검사한 과제 고치기'}</button>
+          <span class="grow"></span><button class="btn primary" id="saveCheck" ${changed ? '' : 'disabled'}>검사 저장${changed ? ' (' + changed + ')' : ''}</button></div>
+        ${S.showChecked ? (checked.length ? '<div style="margin-top:6px">' + checked.map(row).join('') + '</div>' : '<p class="muted" style="margin:6px 0 0">없습니다.</p>') : ''}</section>`;
+  }
+  function bindCheck(root, redraw) {
+    $('toggleChecked').onclick = () => { S.showChecked = !S.showChecked; redraw(); };
+    root.querySelectorAll('.checkcard .task').forEach(r => {
       r.onclick = e => {
         const b = e.target.closest('[data-s]'); if (!b) return;
         S.checks[r.dataset.id] = b.dataset.s;
         if (b.dataset.s === r.dataset.orig) delete S.checks[r.dataset.id];
-        paneCheck();
+        redraw();
       };
     });
     $('saveCheck').onclick = () => run($('saveCheck'), async () => {
@@ -626,6 +627,23 @@
       const j = await api('checkTasks', {studentId: S.sid, items: items});
       S.checks = {}; toast('검사 결과를 저장했습니다.'); applyView(j);
     });
+  }
+  // 선생님 HOME: 다음 수업 → 출석 체크(오늘) → 숙제 검사 → 지난 수업내용
+  function paneHome() {
+    const v = S.view, d = v.today;
+    const present = (v.attendedDates || []).indexOf(d) >= 0;
+    const att = v.attendance || {pos: 0, size: 8};
+    const attCard = `<section class="card attcard"><label class="check att-check"><input type="checkbox" id="attToday" ${present ? 'checked' : ''}>
+        <span><b>오늘 출석</b> <span class="muted small">${md(d)} · 이번 회차 ${att.pos}/${att.size}회</span></span></label></section>`;
+    pane().innerHTML = homeHTML(v, false, attCard + checkHTML(v));
+    bindCheck(pane(), paneHome);
+    $('attToday').onchange = e => {
+      const cb = e.currentTarget, on = cb.checked;
+      cb.disabled = true;
+      api('setAttendance', {studentId: S.sid, date: d, present: on})
+        .then(j => { toast(on ? '출석 체크했습니다.' : '출석을 취소했습니다.'); applyView(j); })
+        .catch(err => { cb.checked = !on; cb.disabled = false; if (!err.handled) toast(err.message); });
+    };
   }
 
   // ② 진도 기록
@@ -745,7 +763,7 @@
     const att = v.attendance || {pos: 0, size: 8, count: 0, round: 0};
     const present = (v.attendedDates || []).indexOf(d) >= 0;
     pane().innerHTML = help('① 수업 날짜를 확인하고 ② <b>출석 체크</b>를 누르세요. 과제를 내도 출석 체크를 안 하면 출석으로 세지 않습니다. ' +
-        '③ 과제를 적고 <b>과제 추가</b>. 아래 목록의 <b>수정</b>으로 날짜·내용을 고치거나 지울 수 있습니다.') +
+        '③ 과제를 적고 <b>과제 추가</b>. 숙제 검사와 오늘 출석은 <b>HOME</b>에서 합니다. 아래 목록의 <b>수정</b>으로 날짜·내용을 고치거나 지울 수 있습니다.') +
       `<div class="row datebar">${dateBar(v, d, 'taskDate')}</div>
       <section class="card"><div class="att"><div><h2 style="margin:0 0 2px">출석</h2>
           <div><b>${md(d)}</b> ${present ? '<span class="tag 완료">출석함</span>' : '<span class="tag 미검사">체크 안 함</span>'}</div>

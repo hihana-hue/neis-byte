@@ -483,12 +483,24 @@ function attendance_(dates, size) {
   return {count: n, size: size, round: Math.ceil(n / size), pos: pos, cycleDates: dates.slice(n - pos)};
 }
 
-function nextClass_(schedule, sid, today) {
+// 다음 수업: 오늘 수업은 끝나는 시간까지 '오늘 수업'으로 보이고, 끝나면 다음 수업으로 넘어감.
+// 끝나는 시간은 일정 탭 '끝시간' 칸, 비어 있으면 시작 + 2시간.
+function nextClass_(schedule, sid, today, now) {
+  now = now || Utilities.formatDate(new Date(), TZ_, 'HH:mm');
   const next = schedule
     .filter(s => str_(s['학생ID']) === sid && date_(s['수업날짜']) >= today)
-    .map(s => ({date: date_(s['수업날짜']), time: time_(s['시작시간']), memo: str_(s['메모'])}))
+    .map(s => {
+      const time = time_(s['시작시간']);
+      const end = time_(s['끝시간']) || (time ? addMinutes_(time, 120) : '');
+      return {date: date_(s['수업날짜']), time: time, end: end, memo: str_(s['메모'])};
+    })
+    .filter(c => c.date > today || !c.end || c.end > now)
     .sort((a, b) => (a.date + a.time < b.date + b.time ? -1 : 1));
   return next[0] || null;
+}
+function addMinutes_(hm, min) {
+  const [h, m] = hm.split(':').map(Number), t = Math.min(h * 60 + m + min, 23 * 60 + 59);
+  return ('0' + Math.floor(t / 60)).slice(-2) + ':' + ('0' + (t % 60)).slice(-2);
 }
 
 function recentTexts_(tasks, limit) {

@@ -79,7 +79,7 @@ assert.match(call({action: 'addTask', token: student.token, studentId: 'S01', te
 
 // 학생 화면: 다음 수업은 오늘 이후 가장 빠른 날짜, 목차는 순번 순서
 let home = call({action: 'home', token: student.token});
-assert.deepEqual(home.view.next, {date: '2099-01-02', time: '18:30', memo: ''});
+assert.deepEqual(home.view.next, {date: '2099-01-02', time: '18:30', end: '20:30', memo: ''});
 assert.deepEqual(home.view.books[0].units.map(u => u.code), ['A', 'B', 'M1']);
 assert.equal(home.view.books[0].rate, 0);
 assert.equal(home.view.books[0].cover, 'B001.jpg');
@@ -186,3 +186,18 @@ for (let i = 0; i < 8; i++) call({action: 'login', pin: '1111'});
 assert.match(call({action: 'login', pin: '987654'}).error, /10분/);
 
 console.log('maritutor server ok');
+
+// 오늘 수업은 끝나는 시간까지 보이고, 끝나면 다음 수업으로
+{
+  const sch = [
+    {'학생ID': 'S9', '수업날짜': '2030-03-02', '시작시간': '18:00', '끝시간': '', '메모': ''},
+    {'학생ID': 'S9', '수업날짜': '2030-03-05', '시작시간': '18:00', '끝시간': '', '메모': ''},
+    {'학생ID': 'S9', '수업날짜': '2030-03-08', '시작시간': '10:00', '끝시간': '11:30', '메모': ''},
+  ];
+  assert.equal(context.nextClass_(sch, 'S9', '2030-03-02', '19:59').date, '2030-03-02', '끝(20:00) 전이면 오늘');
+  assert.equal(context.nextClass_(sch, 'S9', '2030-03-02', '19:59').end, '20:00');
+  assert.equal(context.nextClass_(sch, 'S9', '2030-03-02', '20:00').date, '2030-03-05', '끝나면 다음 수업');
+  assert.equal(context.nextClass_(sch, 'S9', '2030-03-08', '11:00').end, '11:30', '끝시간 칸이 있으면 그 시간');
+  assert.equal(context.nextClass_(sch, 'S9', '2030-03-08', '11:31'), null);
+  console.log('next class ok');
+}

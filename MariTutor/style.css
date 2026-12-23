@@ -688,3 +688,8 @@ body.mc .cal-grid button.on { background: #5d9b3a; color: #fff; box-shadow: inse
 body.mc .cal-head .small, body.mc .cal-grid em, body.mc .cal-nav { color: #24405e; }
 body.mc .why { color: #24405e; }
 body.mc .count, body.mc .badge { border-radius: 0; }
+/* 선생님 HOME: 오늘 출석 체크 */
+.attcard { margin-top: var(--sp-panel); }
+label.check.att-check { gap: 12px; }
+label.check.att-check input:not(:checked)::after { opacity: 0; }
+.checkcard { margin-top: var(--sp-panel); }
