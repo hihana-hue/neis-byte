@@ -53,8 +53,13 @@
   function hide() {
     if (done) return; done = true;
     var wait = Math.max(0, 600 - (Date.now() - t0));
-    setTimeout(function () { var s = document.getElementById('splash'); s.classList.add('out'); setTimeout(function () { s.remove(); }, 500); }, wait);
+    setTimeout(function () { document.getElementById('splash').classList.add('out'); }, wait);
   }
+  // 로그인한 뒤 첫 화면을 받는 동안 다시 띄움 (app.js 에서 부름)
+  window.splash = {
+    show: function () { t0 = Date.now(); done = false; document.getElementById('splash').classList.remove('out'); },
+    hide: hide
+  };
   var m = document.getElementById('main');
   new MutationObserver(function (_, ob) {
     if (m.textContent.indexOf('불러오는 중') >= 0) return;  // 아직 데이터를 받는 중

@@ -191,6 +191,7 @@
     if (!S.token) return renderLogin();
     if (!unlocked && S.me && S.me.role === 'teacher' && load(KEY.passkey)) return renderLock();
     main.innerHTML = '<p class="muted center pad">불러오는 중…</p>';
+    if (window.splash) window.splash.show();
     try {
       const j = await api('home');
       S.me = j.me; save(KEY.me, JSON.stringify(j.me));
@@ -199,6 +200,8 @@
     } catch (e) {
       if (!e.handled) main.innerHTML = `<div class="login"><p class="err">${esc(e.message)}</p><button class="btn" id="retry">다시 시도</button></div>`;
       if ($('retry')) $('retry').onclick = () => start(true);
+    } finally {
+      if (window.splash) window.splash.hide();
     }
   }
 
