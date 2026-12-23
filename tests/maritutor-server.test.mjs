@@ -214,3 +214,12 @@ console.log('maritutor server ok');
   assert.equal(call({action: 'moveClass', token: teacher, studentId: 'S01', from: '2099-02-09', to: '2099-02-10'}).ok, false, '없는 수업');
   console.log('move class ok');
 }
+
+// 과제 마감일 = 낸 날 다음 첫 수업일
+{
+  const r = call({action: 'addTask', token: teacher, studentId: 'S01', text: '마감 테스트', date: '2099-01-01'});
+  assert.equal(r.ok, true, r.error);
+  const t = r.view.tasks.find(x => x.text === '마감 테스트');
+  assert.equal(t.due, '2099-01-03', '앞 테스트에서 1/2 수업을 1/3으로 옮김');
+  console.log('task due ok');
+}

@@ -296,7 +296,7 @@
       : `<li class="row"><span class="grow">${esc(t.text)}</span>${t.self ? '<span class="tag self">학생 체크</span>' : ''}${stateTag(t.state)}</li>`;
     const doneN = ct.items.filter(t => t.self).length;
     const tasks = ct.items.length
-      ? `<div class="muted small">${md(ct.date)}</div><ul class="list tasks">${ct.items.map(item).join('')}</ul>`
+      ? `<div class="muted small">${md(ct.date)} 냄${ct.items[0].due ? ' · <b class="due-in">' + md(ct.items[0].due) + ' 수업까지</b>' : ''}</div><ul class="list tasks">${ct.items.map(item).join('')}</ul>`
       : '<div class="muted">과제가 없습니다.</div>';
     const lp = v.lastProgress;
     const last = lp.items.length
@@ -379,7 +379,7 @@
     const rate = tr ? donutHTML(tr) : '<div class="muted">아직 검사한 과제가 없습니다.</div>';
     const m = parts(v.today)[1];
     return `<div class="grid two">
-      <section class="card span2"><h2>출석</h2>${attend}</section>
+      <section class="card span2"><h2>${subjPre(v)}출석</h2>${attend}</section>
       <section class="card span2"><h2>목차별 진도</h2>${units}
         <div class="ulegend small muted"><span><i class="done"></i>완료</span><span><i class="doing"></i>진행 중</span><span><i class="todo"></i>시작 전</span></div></section>
       <section class="card span2"><h2>${m}월에 한 것</h2>${monthHTML}</section>
@@ -635,7 +635,6 @@
 
   // 숙제 검사 (선생님 HOME에 들어감)
   function checkHTML(v) {
-    const checked = v.tasks.filter(t => t.state !== '미검사').sort((a, b) => (a.checked + a.date < b.checked + b.date ? 1 : -1)).slice(0, 10);
     const row = t => {
       const cur = S.checks[t.id] || t.state;
       return `<div class="task" data-id="${esc(t.id)}" data-orig="${esc(t.state)}"><div><div>${esc(t.text)}</div>
@@ -645,12 +644,9 @@
     const changed = Object.keys(S.checks).length;
     return `<section class="card checkcard"><div class="card-head"><h2>숙제 검사</h2><span class="count-pill">${v.pendingTasks.length}개 남음</span></div>
         ${v.pendingTasks.length ? v.pendingTasks.map(row).join('') : '<p class="muted" style="margin:0">검사할 과제가 없습니다.</p>'}
-        <div class="row" style="margin-top:8px"><button class="btn small ghost" id="toggleChecked">${S.showChecked ? '검사한 과제 접기' : '검사한 과제 고치기'}</button>
-          <span class="grow"></span><button class="btn small primary" id="saveCheck" ${changed ? '' : 'disabled'}>검사 저장${changed ? ' (' + changed + ')' : ''}</button></div>
-        ${S.showChecked ? (checked.length ? '<div style="margin-top:6px">' + checked.map(row).join('') + '</div>' : '<p class="muted" style="margin:6px 0 0">없습니다.</p>') : ''}</section>`;
+        ${v.pendingTasks.length ? `<div class="row" style="margin-top:8px;justify-content:flex-end"><button class="btn small primary" id="saveCheck" ${changed ? '' : 'disabled'}>검사 저장${changed ? ' (' + changed + ')' : ''}</button></div>` : ''}</section>`;
   }
   function bindCheck(root, redraw) {
-    $('toggleChecked').onclick = () => { S.showChecked = !S.showChecked; redraw(); };
     root.querySelectorAll('.checkcard .task').forEach(r => {
       r.onclick = e => {
         const b = e.target.closest('[data-s]'); if (!b) return;
@@ -659,7 +655,7 @@
         redraw();
       };
     });
-    $('saveCheck').onclick = () => run($('saveCheck'), async () => {
+    if ($('saveCheck')) $('saveCheck').onclick = () => run($('saveCheck'), async () => {
       const items = Object.keys(S.checks).map(id => ({id: id, state: S.checks[id]}));
       const j = await api('checkTasks', {studentId: S.sid, items: items});
       S.checks = {}; toast('검사 결과를 저장했습니다.'); applyView(j);
@@ -697,7 +693,7 @@
   // 날짜변경(보강) 팝업: 달력 + 시간
   function openMove(nx) {
     const v = S.view;
-    let pick = nx.date, time = nx.time || '';
+    let pick = nx.date, time = nx.time || '18:00', tp = '';
     const box = document.createElement('div');
     box.className = 'modal-back';
     document.body.appendChild(box);
@@ -711,13 +707,17 @@
         <p class="muted small" style="margin:0 0 8px">${md(nx.date)} ${esc(nx.time)} 수업을 옮깁니다</p>
         ${dateBar(v, pick, 'mvCal', x => x >= v.today, '바꿀 날짜')}
         <div class="time-row"><span class="small muted">시간</span>
-          <select class="text" id="mvH">${Array.from({length: 15}, (_, k) => k + 8).map(x => { const t = String(x).padStart(2, '0'); return `<option ${t === h ? 'selected' : ''}>${t}</option>`; }).join('')}</select>
-          <b>:</b>
-          <select class="text" id="mvM">${['00', '10', '20', '30', '40', '50'].map(t => `<option ${t === mi ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
+          <button type="button" class="tsel ${tp === 'h' ? 'open' : ''}" data-tp="h">${h}시</button><b>:</b>
+          <button type="button" class="tsel ${tp === 'm' ? 'open' : ''}" data-tp="m">${mi}분</button></div>
+        ${tp ? `<div class="tgrid ${tp}">${(tp === 'h' ? Array.from({length: 15}, (_, k) => String(k + 8).padStart(2, '0')) : ['00', '10', '20', '30', '40', '50'])
+          .map(x => `<button type="button" class="${x === (tp === 'h' ? h : mi) ? 'on' : ''}" data-tv="${x}">${x}</button>`).join('')}</div>` : ''}
         <div class="row modal-foot"><button class="btn ghost" id="mvCancel">취소</button><button class="btn primary" id="mvSave">${md(pick)}로 변경</button></div></div>`;
-      const readTime = () => { time = $('mvH').value + ':' + $('mvM').value; };
-      $('mvH').onchange = readTime; $('mvM').onchange = readTime;
-      bindDateBar('mvCal', x => { readTime(); pick = x; draw(); }, () => { readTime(); draw(); });
+      const readTime = () => {};
+      box.querySelectorAll('[data-tp]').forEach(b => { b.onclick = () => { tp = tp === b.dataset.tp ? '' : b.dataset.tp; draw(); }; });
+      box.querySelectorAll('[data-tv]').forEach(b => { b.onclick = () => {
+        time = tp === 'h' ? b.dataset.tv + ':' + mi : h + ':' + b.dataset.tv; tp = ''; draw();
+      }; });
+      bindDateBar('mvCal', x => { pick = x; draw(); }, draw);
       $('mvCancel').onclick = close;
       $('mvSave').onclick = () => run($('mvSave'), async () => {
         readTime();
@@ -769,6 +769,9 @@
     const past = (v.attendedDates || []).filter(x => x <= t).sort();
     return past.length ? past[past.length - 1] : t;
   }
+  // 선생님 화면: 패널 제목 앞에 과목명 (과목이 여러 개인 학생 대비)
+  const subjOf = v => { const a = v.books.filter(b => b.status !== '완료'); const b = (a.length ? a : v.books)[0]; return b ? b.subject : ''; };
+  const subjPre = v => (S.me && S.me.role !== 'student' && subjOf(v)) ? esc(subjOf(v)) + ' · ' : '';
   const classDayLine = (v, d) => `<div class="classday"><b>${md(d)}</b> ${d === v.today ? '오늘 수업' : '최근 수업'}</div>`;
   function paneProgress() {
     const v = S.view;
@@ -798,7 +801,7 @@
     pane().innerHTML = `${v.books.length > 1 ? `<div class="row" style="margin-bottom:8px">${v.books.map(b =>
         `<button class="btn small ${b.id === book.id ? 'on' : ''}" data-book="${esc(b.id)}">${esc(b.title)}</button>`).join('')}</div>` : ''}
       ${classDayLine(v, S.progDate)}
-      <section class="card"><h2>${esc(book.title)} · 진도율 ${pct(book.rate)}</h2>${units}</section>
+      <section class="card"><h2>${S.me.role !== 'student' && book.subject ? esc(book.subject) + ' · ' : ''}${esc(book.title)} · 진도율 ${pct(book.rate)}</h2>${units}</section>
       <div class="savebar">${picked.length ? '' : '<p class="why">수업한 단원을 고르면 저장할 수 있어요</p>'}
         <button class="btn primary" id="saveProg" ${picked.length ? '' : 'disabled'}>${md(S.progDate)} 진도 저장${picked.length ? ' (' + picked.length + ')' : ''}</button></div>`;
     pane().querySelectorAll('[data-book]').forEach(b => { b.onclick = () => { S.book = b.dataset.book; paneProgress(); }; });
@@ -845,9 +848,10 @@
     const byDate = {};
     v.tasks.slice().reverse().forEach(t => { (byDate[t.date] = byDate[t.date] || []).push(t); });
     const dates = Object.keys(byDate);
-    const group = d => `<div class="chapter">${md(d)}</div>` + byDate[d].map(t => S.edit === t.id
+    const group = d => `<div class="chapter">${md(d)} 냄${byDate[d][0].due ? ` <span class="muted">→ ${md(byDate[d][0].due)}까지</span>` : ''}</div>` + byDate[d].map(t => S.edit === t.id
       ? `<div class="task edit-task" data-task="${esc(t.id)}"><div class="row grow"><input type="date" class="text date" data-tdate value="${esc(t.date)}">
           <input class="text grow" data-ttext value="${esc(t.text)}" maxlength="300"></div>
+          <div class="row tstate"><span class="small muted">검사 결과</span>${['미검사', '완료', '부분', '미완료'].map(x => `<button type="button" class="btn small s-${x} ${t.state === x ? 'on' : ''}" data-ts="${x}">${stateLabel(x)}</button>`).join('')}</div>
           <div class="row"><button class="btn small primary" data-tsave>저장</button><button class="btn small ghost" data-tdel>삭제</button>
           <button class="btn small ghost" data-tcancel>취소</button></div></div>`
       : `<div class="task"><span>${esc(t.text)} ${stateTag(t.state)}</span><button class="btn small" data-topen="${esc(t.id)}">수정</button></div>`).join('');
@@ -856,13 +860,13 @@
     for (let i = 0; i < dates.length; i += 8) pages.push(dates.slice(i, i + 8).map(group).join(''));
     const editPage = S.edit ? Math.floor(dates.findIndex(x => byDate[x].some(t => t.id === S.edit)) / 8) : 0;
     const list = pages.length > 1 ? swipeHTML(pages) : (pages[0] || '');
-    const d = S.taskDate = lastClassDay(v);
-    pane().innerHTML = `${classDayLine(v, d)}
-      <section class="card"><h2>새 과제</h2>
+    const d = S.taskDate = v.today;
+    const due = v.taskDue;
+    pane().innerHTML = `<section class="card"><div class="card-head"><h2>${subjPre(v)}새 과제</h2>${due ? `<span class="due">${md(due)} 수업까지</span>` : ''}</div>
         <textarea class="text" id="taskText" maxlength="300" placeholder="예) 자이스토리 B 유형 03~05"></textarea>
         ${v.recentTaskTexts.length ? `<div class="muted small" style="margin:8px 0 4px">자주 내는 과제 (누르면 위 칸에 채워짐)</div>
           <div class="row">${v.recentTaskTexts.map((t, i) => `<button class="btn small" data-recent="${i}">${esc(t)}</button>`).join('')}</div>` : ''}
-        <div class="row" style="justify-content:flex-end;margin-top:8px"><span class="small muted">${md(d)}에 낸 과제로 저장</span>
+        <div class="row" style="justify-content:flex-end;margin-top:8px"><span class="small muted">${md(d)} 냄${due ? ' · ' + md(due) + '까지' : ''}</span>
           <button class="btn primary" id="addTask">과제 추가</button></div></section>
       <section class="card" style="margin-top:10px"><div class="card-head"><h2>낸 과제 전체</h2>${dates.length ? `<span class="muted small">${dates.length}회 · 8회씩</span>` : ''}</div>${list || '<p class="muted" style="margin:0">아직 없습니다.</p>'}</section>`;
     const tr = pane().querySelector('.swipe-track');
@@ -879,8 +883,13 @@
     if (ed) {
       const id = ed.dataset.task;
       ed.querySelector('[data-tcancel]').onclick = () => { S.edit = ''; paneTask(); };
+      const orig = (S.view.tasks.find(t => t.id === id) || {}).state;
+      let st = orig;
+      ed.querySelectorAll('[data-ts]').forEach(b => { b.onclick = () => { st = b.dataset.ts; ed.querySelectorAll('[data-ts]').forEach(x => x.classList.toggle('on', x === b)); }; });
       ed.querySelector('[data-tsave]').onclick = e => run(e.currentTarget, async () => {
-        applyView(await api('updateTask', {studentId: S.sid, id: id, date: ed.querySelector('[data-tdate]').value, text: ed.querySelector('[data-ttext]').value}));
+        let j = await api('updateTask', {studentId: S.sid, id: id, date: ed.querySelector('[data-tdate]').value, text: ed.querySelector('[data-ttext]').value});
+        if (st !== orig) j = await api('checkTasks', {studentId: S.sid, items: [{id: id, state: st}]});
+        applyView(j);
         toast('과제를 고쳤습니다.');
       });
       ed.querySelector('[data-tdel]').onclick = e => run(e.currentTarget, async () => {

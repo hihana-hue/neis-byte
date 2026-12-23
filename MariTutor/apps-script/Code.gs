@@ -193,6 +193,9 @@ function studentView_(db, sid) {
     id: str_(t['과제ID']), date: date_(t['낸 날짜']), text: str_(t['과제 내용']), state: taskState_(t),
     checked: date_(t['검사일']), memo: str_(t['메모']), self: t['학생체크'] === true,
   })).sort(byDate_);
+  // 마감일: 과제를 낸 날 다음의 첫 수업일 (일정 탭). 일정이 없으면 빈 값.
+  const classDates = db.schedule.filter(x => str_(x['학생ID']) === sid).map(x => date_(x['수업날짜'])).filter(Boolean).sort();
+  tasks.forEach(t => { t.due = classDates.find(c => c > t.date) || ''; });
   const lastTaskDate = tasks.length ? tasks[tasks.length - 1].date : '';
   const lastProgressDate = progress.reduce((m, p) => (p.date > m ? p.date : m), '');
   const bookTitle = id => (books.find(b => b.id === id) || {}).title || id;
@@ -241,6 +244,7 @@ function studentView_(db, sid) {
     tasks: tasks,
     taskRate: taskRate_(tasks),
     recentTaskTexts: recentTexts_(tasks, 8),
+    taskDue: classDates.find(c => c > today) || '',
     books: books,
   };
 }
