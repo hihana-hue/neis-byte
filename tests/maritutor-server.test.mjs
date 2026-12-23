@@ -29,7 +29,9 @@ function makeSheet(rows) {
 
 const sheets = {
   '계정': makeSheet([['핀번호', '이름', '역할', '학생ID', '사용'], ['987654', '선생님', '선생님', '', true], ['1234', '테스트학생', '학생', 'S01', true], ['', '', '', '', false]]),
-  '학생': makeSheet([['학생ID', '이름', '학년', '학교', '메모', '회차시작일'], ['S01', '테스트학생', '고3', '', '', '']]),
+  '학생': makeSheet([['학생ID', '이름', '학년', '학교', '메모', '회차시작일', '성적입력일'], ['S01', '테스트학생', '고3', '', '', '', '']]),
+  '과목': makeSheet([['과목ID', '과목명', '성적과목'], ['SUB1', '확률과 통계', '수학'], ['SUB4', '과학', '과학']]),
+  '성적': makeSheet([['성적ID', '입력일', '학생ID', '구분', '시험명', '과목', '등급', '원점수']]),
   '출석': makeSheet([['출석ID', '날짜', '학생ID', '메모']]),
   '일정': makeSheet([['학생ID', '수업날짜', '시작시간', '메모'], ['S01', '2099-01-05', '19:00', ''], ['S01', '2000-01-01', '19:00', ''], ['S01', '2099-01-02', '18:30', '']]),
   '책': makeSheet([['책ID', '과목ID', '과목명', '책이름', '비고', '진도율 목차 수', '표지'], ['B001', 'SUB1', '확률과 통계', '자이스토리', '', 2, 'B001.jpg']]),
@@ -136,6 +138,24 @@ assert.equal(call({action: 'home', token: teacher}).students[0].attendance.pos, 
 assert.equal(context.attendance_(Array.from({length: 9}, (_, i) => 'd' + i), 8).pos, 1);
 assert.equal(context.attendance_(Array.from({length: 9}, (_, i) => 'd' + i), 8).round, 2);
 assert.equal(context.attendance_(Array.from({length: 8}, (_, i) => 'd' + i), 8).pos, 8);
+
+// 성적 입력: 처음엔 입력 화면, 듣는 과목(수학)만, 저장 후엔 안 뜸, 선생님 요청 시 다시 뜸
+let g = call({action: 'home', token: student.token}).view;
+assert.equal(g.needGrades, true);
+assert.deepEqual(g.gradeSubjects, ['수학']);
+assert.match(call({action: 'saveGrades', token: student.token, school: '한빛고', year: '고3',
+  entries: [{kind: '내신', exam: '2학기 기말', subject: '수학', grade: 6}]}).error, /1~5/);
+assert.match(call({action: 'saveGrades', token: student.token, school: '한빛고', year: '고3',
+  entries: [{kind: '모의고사', exam: '9월', subject: '과학', grade: 3}]}).error, /듣는 과목/);
+g = call({action: 'saveGrades', token: student.token, school: '한빛고', year: '고3',
+  entries: [{kind: '내신', exam: '2학기 기말', subject: '수학', grade: 2, raw: 88}, {kind: '모의고사', exam: '9월', subject: '수학', grade: 3, raw: ''}]}).view;
+assert.equal(g.needGrades, false);
+assert.equal(g.student.school, '한빛고');
+assert.deepEqual(g.grades.map(x => [x.kind, x.exam, x.grade, x.raw]), [['내신', '2학기 기말', 2, 88], ['모의고사', '9월 모의고사', 3, null]]);
+assert.equal(call({action: 'saveGrades', token: teacher, school: 'x', year: '고3', entries: []}).ok, false);
+assert.equal(call({action: 'requestGrades', token: teacher, studentId: 'S01'}).view.needGrades, true);
+// 해당 없음만 골라도 저장되고 다시 뜨지 않음
+assert.equal(call({action: 'saveGrades', token: student.token, school: '한빛고', year: '고3', entries: []}).view.needGrades, false);
 
 // 핀을 바꾸면 기존 로그인은 끊김
 sheets['계정'].data[2][0] = '5555';

@@ -9,6 +9,12 @@ const SESSION_DAYS_ = 120;
 const FAIL_LIMIT_ = 8;          // 이 횟수만큼 틀리면
 const FAIL_WINDOW_SEC_ = 600;   // 10분 동안 로그인 차단
 const TASK_STATES_ = ['미검사', '완료', '부분', '미완료'];
+// 성적 입력 버튼에 나오는 시험 이름과 등급 범위 (내신 5등급제, 모의고사 9등급)
+const GRADE_KINDS_ = {
+  '내신': {max: 5, exams: ['1학기 중간', '1학기 기말', '2학기 중간', '2학기 기말']},
+  '모의고사': {max: 9, exams: ['3월', '4월', '5월', '6월', '7월', '9월', '10월', '11월']},
+};
+const SCHOOL_YEARS_ = ['고1', '고2', '고3'];
 
 function doGet() {
   return ContentService.createTextOutput('최산T와 열공노트 서버입니다.');
@@ -42,6 +48,8 @@ const ACTIONS_ = {
   updateTask: req => updateTask_(req),
   setAttendance: req => setAttendance_(req),
   startCycle: req => startCycle_(req),
+  saveGrades: req => saveGrades_(req),
+  requestGrades: req => requestGrades_(req),
   checkTasks: req => checkTasks_(req),
   deleteTask: req => deleteRecord_(req, '과제', '과제ID'),
 };
@@ -137,6 +145,7 @@ function db_() {
   return {
     students: rows_('학생'), schedule: rows_('일정'), books: rows_('책'), units: rows_('목차'),
     enroll: rows_('수강책'), progress: rows_('진도기록'), tasks: rows_('과제'), attend: rows_('출석'),
+    subjects: rows_('과목'), grades: rows_('성적'),
   };
 }
 
@@ -206,6 +215,16 @@ function studentView_(db, sid) {
     attendance: attendance_(attendDates_(db, student), 8),
     attendedDates: db.attend.filter(a => str_(a['학생ID']) === sid).map(a => date_(a['날짜'])).filter(Boolean).sort(),
     cycleStart: date_(student['회차시작일']),
+    // 성적입력일이 비어 있으면 학생이 로그인할 때 성적 입력 화면이 뜹니다.
+    gradesDate: date_(student['성적입력일']),
+    needGrades: !date_(student['성적입력일']),
+    gradeSubjects: gradeSubjects_(db, sid),
+    gradeKinds: GRADE_KINDS_,
+    schoolYears: SCHOOL_YEARS_,
+    grades: db.grades.filter(g => str_(g['학생ID']) === sid).map(g => ({
+      date: date_(g['입력일']), kind: str_(g['구분']), exam: str_(g['시험명']), subject: str_(g['과목']),
+      grade: Number(g['등급']) || null, raw: g['원점수'] === '' ? null : Number(g['원점수']),
+    })).filter(g => g.grade).sort(byDate_),
     history: history,
     today: today,
     next: nextClass_(db.schedule, sid, today),
@@ -302,6 +321,62 @@ function setAttendance_(req) {
       const sh = sheet_('출석');
       mine.map(r => r._row).sort((a, b) => b - a).forEach(n => sh.deleteRow(n));
     }
+    return {view: studentView_(db_(), sid)};
+  });
+}
+
+// 학생이 듣는 책의 과목 → 과목 탭 '성적과목'(수학·과학 등). 겹치면 한 번만.
+function gradeSubjects_(db, sid) {
+  const out = [];
+  db.enroll.filter(e => str_(e['학생ID']) === sid).forEach(e => {
+    const book = db.books.find(b => str_(b['책ID']) === str_(e['책ID'])) || {};
+    const subj = db.subjects.find(x => str_(x['과목ID']) === str_(book['과목ID'])) || {};
+    const name = str_(subj['성적과목']) || str_(subj['과목명']) || str_(book['과목명']);
+    if (name && out.indexOf(name) < 0) out.push(name);
+  });
+  return out;
+}
+
+function saveGrades_(req) {
+  const acc = session_(req);
+  if (acc.role !== 'student') throw new Error('학생 화면에서 입력합니다.');
+  const sid = acc.studentId;
+  const school = clip_(req.school, 40);
+  const year = String(req.year || '');
+  if (!school) throw new Error('학교 이름을 적어 주세요.');
+  if (SCHOOL_YEARS_.indexOf(year) < 0) throw new Error('학년을 골라 주세요.');
+  const entries = Array.isArray(req.entries) ? req.entries : [];
+  return withLock_(() => {
+    const db = db_();
+    const row = db.students.find(s => str_(s['학생ID']) === sid);
+    if (!row) throw new Error('학생 정보를 찾을 수 없습니다.');
+    const subjects = gradeSubjects_(db, sid);
+    const today = today_();
+    const stamp = newId_('G');
+    const rows = entries.map((en, i) => {
+      const kind = GRADE_KINDS_[en.kind];
+      const grade = Number(en.grade);
+      if (!kind || kind.exams.indexOf(en.exam) < 0) throw new Error('시험을 골라 주세요.');
+      if (subjects.indexOf(en.subject) < 0) throw new Error('듣는 과목이 아닙니다: ' + en.subject);
+      if (!(grade >= 1 && grade <= kind.max && Math.floor(grade) === grade)) throw new Error(en.kind + ' 등급은 1~' + kind.max + '입니다.');
+      const raw = en.raw === '' || en.raw == null ? '' : Number(en.raw);
+      if (raw !== '' && !(raw >= 0 && raw <= 100)) throw new Error('원점수는 0~100입니다.');
+      return {'성적ID': stamp + '-' + i, '입력일': today, '학생ID': sid, '구분': en.kind,
+        '시험명': en.kind === '모의고사' ? en.exam + ' 모의고사' : en.exam, '과목': en.subject, '등급': grade, '원점수': raw};
+    });
+    if (rows.length) appendRows_('성적', rows);
+    setCells_('학생', row._row, {'학교': school, '학년': year, '성적입력일': today});
+    return {view: studentView_(db_(), sid)};
+  });
+}
+
+function requestGrades_(req) {
+  teacher_(req);
+  const sid = String(req.studentId || '');
+  return withLock_(() => {
+    const row = rows_('학생').find(s => str_(s['학생ID']) === sid);
+    if (!row) throw new Error('학생 정보를 찾을 수 없습니다.');
+    setCells_('학생', row._row, {'성적입력일': ''});
     return {view: studentView_(db_(), sid)};
   });
 }

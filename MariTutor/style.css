@@ -192,3 +192,21 @@ input.date { width: auto; min-height: 32px; padding: 3px 6px; }
 .datebar { margin-bottom: 8px; }
 .datebar label { display: flex; align-items: center; gap: 4px; }
 @media (max-width: 599px) { .tabs { flex-wrap: wrap; overflow: visible; } .tabs .btn { flex: 1 1 30%; padding: 6px 8px; } }
+
+/* 성적 입력·그래프 */
+.login-wide { max-width: 640px; margin: 0 auto; }
+.grow-row + .grow-row { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+.hint { margin: 1px 0 5px; font-size: .78rem; color: var(--sub); }
+.btn.num { min-width: 34px; padding: 3px 0; }
+input.raw { width: 80px; min-height: 30px; padding: 3px 7px; }
+.gblock + .gblock { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+.gblocks { margin-top: 6px; }
+.gchart { width: 100%; max-width: 460px; display: block; margin: 4px 0; }
+.g-grid { stroke: var(--line); stroke-width: 1; }
+.g-axis { font-size: 9px; fill: var(--sub); }
+.g-val { font-size: 10px; font-weight: 700; fill: var(--ink); }
+.g-line { fill: none; stroke: var(--brand); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.g-dot { fill: var(--brand); stroke: var(--card); stroke-width: 2; }
+.gtable { border-collapse: collapse; margin-top: 4px; }
+.gtable th, .gtable td { padding: 2px 10px 2px 0; text-align: left; }
+.gtable th { color: var(--sub); font-weight: 600; }

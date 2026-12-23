@@ -159,7 +159,7 @@
     try {
       const j = await api('home');
       S.me = j.me; save(KEY.me, JSON.stringify(j.me));
-      if (j.me.role === 'student') { S.view = j.view; renderStudent(); }
+      if (j.me.role === 'student') { S.view = j.view; S.tab = 'home'; if (j.view.needGrades) renderGradeForm(); else renderStudent(); }
       else { S.students = j.students; renderTeacherHome(); }
     } catch (e) {
       if (!e.handled) main.innerHTML = `<div class="login"><p class="err">${esc(e.message)}</p><button class="btn" id="retry">다시 시도</button></div>`;
@@ -268,10 +268,109 @@
     return `<div class="grid two">
       <section class="card"><h2>출석</h2>${attend}</section>
       <section class="card"><h2>숙제 완료율</h2>${rate}</section>
+      ${gradesHTML(v)}
       <section class="card span2"><h2>목차별 진도</h2>${units}
         <div class="ulegend small muted"><span><i class="done"></i>완료</span><span><i class="doing"></i>진행 중</span><span><i class="todo"></i>시작 전</span></div></section>
       <section class="card"><h2>${m}월에 한 것</h2>${monthHTML}</section>
       <section class="card"><h2>최근 4회 과제</h2>${tasksHTML}</section></div>`;
+  }
+
+  /* ---------- 성적 (첫 로그인 입력 · 보고서 그래프) ---------- */
+  // 학생이 처음 열 때(또는 선생님이 다시 요청했을 때) 학교·학년·최근 성적을 받습니다.
+  function renderGradeForm() {
+    const v = S.view;
+    setTop(v.student.name + ' ' + APP, null, '<button class="btn small" id="out">로그아웃</button>');
+    $('out').onclick = logout;
+    const F = S.gform || (S.gform = {school: v.student.school || '', year: v.student.grade || '', rows: {}});
+    const kinds = v.gradeKinds || {};
+    const rowHTML = (subject, kind) => {
+      const k = subject + '|' + kind;
+      const r = F.rows[k] || (F.rows[k] = {exam: '', grade: 0, raw: '', none: false});
+      const conf = kinds[kind];
+      return `<div class="grow-row" data-row="${esc(k)}">
+        <div class="row"><b class="grow">${kind}</b><button class="btn small ${r.none ? 'on' : ''}" data-none>아직 없음</button></div>
+        <p class="hint">최근에 받은 ${esc(subject)} ${kind === '내신' ? '내신' : '모의고사'} 성적</p>
+        ${r.none ? '' : `<div class="row">${conf.exams.map(x => `<button class="btn small ${r.exam === x ? 'on' : ''}" data-exam="${esc(x)}">${esc(x)}</button>`).join('')}</div>
+        <div class="row" style="margin-top:4px">${Array.from({length: conf.max}, (_, i) => i + 1).map(n =>
+          `<button class="btn small num ${r.grade === n ? 'on' : ''}" data-grade="${n}">${n}</button>`).join('')}<span class="small muted">등급</span></div>
+        <label class="row small muted" style="margin-top:4px">원점수 <input class="text raw" type="number" inputmode="numeric" min="0" max="100" data-raw value="${esc(r.raw)}" placeholder="선택"></label>`}
+      </div>`;
+    };
+    main.innerHTML = `<div class="login-wide">
+      <p class="help">처음 한 번만 적어 주세요. 다음 시험을 본 뒤 선생님이 요청하면 다시 적습니다.</p>
+      <section class="card"><h2>학교·학년</h2>
+        <input class="text" id="gSchool" maxlength="40" placeholder="학교 이름" value="${esc(F.school)}">
+        <div class="row" style="margin-top:6px">${(v.schoolYears || []).map(y => `<button class="btn small ${F.year === y ? 'on' : ''}" data-year="${y}">${y}</button>`).join('')}</div></section>
+      ${(v.gradeSubjects || []).map(sub => `<section class="card" style="margin-top:10px"><h2>${esc(sub)}</h2>
+        ${rowHTML(sub, '내신')}${rowHTML(sub, '모의고사')}</section>`).join('')}
+      <div class="savebar"><button class="btn primary" id="gSave">저장하고 시작</button></div></div>`;
+    $('gSchool').oninput = e => { F.school = e.target.value; };
+    main.querySelectorAll('[data-year]').forEach(b => { b.onclick = () => { F.year = b.dataset.year; renderGradeForm(); }; });
+    main.querySelectorAll('[data-row]').forEach(el => {
+      const r = F.rows[el.dataset.row];
+      el.onclick = e => {
+        const b = e.target.closest('button'); if (!b) return;
+        if ('none' in b.dataset) r.none = !r.none;
+        else if (b.dataset.exam) r.exam = b.dataset.exam;
+        else if (b.dataset.grade) r.grade = Number(b.dataset.grade);
+        renderGradeForm();
+      };
+      const raw = el.querySelector('[data-raw]');
+      if (raw) raw.oninput = () => { r.raw = raw.value; };
+    });
+    $('gSave').onclick = () => run($('gSave'), async () => {
+      if (!F.school.trim()) return toast('학교 이름을 적어 주세요.');
+      if (!F.year) return toast('학년을 골라 주세요.');
+      const entries = [];
+      for (const k of Object.keys(F.rows)) {
+        const r = F.rows[k]; const [subject, kind] = k.split('|');
+        if (r.none) continue;
+        if (!r.exam || !r.grade) return toast(`${subject} ${kind}: 시험과 등급을 고르거나 '아직 없음'을 눌러 주세요.`);
+        entries.push({subject: subject, kind: kind, exam: r.exam, grade: r.grade, raw: r.raw});
+      }
+      const j = await api('saveGrades', {school: F.school.trim(), year: F.year, entries: entries});
+      S.gform = null; S.view = j.view; S.tab = 'home';
+      toast('저장했습니다.'); renderStudent();
+    });
+  }
+
+  // 등급 변화: 과목·구분(내신/모의고사)마다 작은 그래프 하나. 1등급이 위.
+  function gradeChart(list, max) {
+    const W = 300, H = 120, L = 40, R = 26, T = 14, B = 26;
+    const x = i => list.length === 1 ? (L + W - R) / 2 : L + i * (W - L - R) / (list.length - 1);
+    const y = g => T + (g - 1) * (H - T - B) / (max - 1);
+    const grid = [1, max].map(g => `<line x1="${L}" x2="${W - R}" y1="${y(g)}" y2="${y(g)}" class="g-grid"/>
+      <text x="${L - 6}" y="${y(g)}" class="g-axis" text-anchor="end" dominant-baseline="central">${g}등급</text>`).join('');
+    const line = list.length > 1 ? `<polyline class="g-line" points="${list.map((p, i) => x(i) + ',' + y(p.grade)).join(' ')}"/>` : '';
+    const showLabel = i => list.length <= 6 || i === 0 || i === list.length - 1;
+    const dots = list.map((p, i) => `<g><circle class="g-dot" cx="${x(i)}" cy="${y(p.grade)}" r="4.5"/>
+      <circle cx="${x(i)}" cy="${y(p.grade)}" r="12" fill="transparent"><title>${esc(p.exam)} · ${p.grade}등급${p.raw != null ? ' · ' + p.raw + '점' : ''} (${md(p.date)} 입력)</title></circle>
+      ${showLabel(i) ? `<text x="${x(i)}" y="${y(p.grade) - 9}" class="g-val" text-anchor="middle">${p.grade}</text>` : ''}
+      ${showLabel(i) ? `<text x="${x(i)}" y="${H - 8}" class="g-axis" text-anchor="middle">${esc(p.exam.replace(' 모의고사', '모의'))}</text>` : ''}</g>`).join('');
+    return `<svg class="gchart" viewBox="0 0 ${W} ${H}" role="img" aria-label="등급 변화">${grid}${line}${dots}</svg>`;
+  }
+
+  function gradesHTML(v) {
+    if (!v.grades) return '';
+    const kinds = v.gradeKinds || {};
+    const blocks = [];
+    (v.gradeSubjects || []).forEach(sub => ['내신', '모의고사'].forEach(kind => {
+      const list = v.grades.filter(g => g.subject === sub && g.kind === kind);
+      if (!list.length) return;
+      const first = list[0], last = list[list.length - 1];
+      const diff = first.grade - last.grade;
+      const sum = list.length === 1 ? `처음 입력 <b>${first.grade}등급</b>`
+        : `처음 <b>${first.grade}등급</b> → 지금 <b>${last.grade}등급</b>${diff > 0 ? ` <span class="tag 완료">${diff}등급 올림</span>` : ''}`;
+      blocks.push(`<div class="gblock"><div class="row"><b class="grow">${esc(sub)} ${kind}</b><span class="small">${sum}</span></div>
+        ${list.length > 1 ? gradeChart(list, (kinds[kind] || {}).max || 9) : ''}
+        <table class="gtable small"><tr><th>시험</th><th>등급</th><th>원점수</th></tr>${list.map(g =>
+          `<tr><td>${esc(g.exam)}</td><td>${g.grade}</td><td>${g.raw == null ? '—' : g.raw}</td></tr>`).join('')}</table></div>`);
+    }));
+    const teacher = S.me && S.me.role === 'teacher';
+    const status = v.needGrades ? '<span class="tag 미검사">학생 입력 기다리는 중</span>' : (v.gradesDate ? `<span class="small muted">마지막 입력 ${md(v.gradesDate)}</span>` : '');
+    return `<section class="card span2"><div class="row"><h2 class="grow" style="margin:0">성적 변화</h2>
+        ${teacher ? status + (v.needGrades ? '' : ' <button class="btn small" id="askGrades">성적 다시 입력 요청</button>') : ''}</div>
+      <div class="gblocks">${blocks.join('') || '<p class="muted" style="margin:6px 0 0">아직 입력한 성적이 없습니다.</p>'}</div></section>`;
   }
 
   function renderStudent() {
@@ -330,9 +429,18 @@
       const b = e.target.closest('[data-tab]'); if (!b) return;
       S.tab = b.dataset.tab; S.edit = ''; renderTeacherStudent();
     };
-    ({home: () => { pane().innerHTML = homeHTML(S.view); }, report: () => { pane().innerHTML = reportHTML(S.view); }, check: paneCheck, prog: paneProgress, task: paneTask})[S.tab]();
+    ({home: () => { pane().innerHTML = homeHTML(S.view); }, report: paneReport, check: paneCheck, prog: paneProgress, task: paneTask})[S.tab]();
   }
   const pane = () => $('pane');
+  function paneReport() {
+    pane().innerHTML = reportHTML(S.view);
+    const ask = $('askGrades');
+    if (ask) ask.onclick = () => run(ask, async () => {
+      if (!confirm('다음에 학생이 로그인하면 성적 입력 화면이 뜹니다. 요청할까요?')) return;
+      applyView(await api('requestGrades', {studentId: S.sid}));
+      toast('성적 입력을 요청했습니다.');
+    });
+  }
   function applyView(j) { S.view = j.view; S.edit = ''; renderTeacherStudent(); }
   const help = text => `<p class="help">${text}</p>`;
 
