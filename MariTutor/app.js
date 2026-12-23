@@ -212,30 +212,38 @@
   function homeHTML(v, mine) {
     const active = v.books.filter(b => b.status !== '완료');
     const book = (active.length ? active : v.books)[0];
-    const bookBox = book
-      ? `${coverHTML(book)}<div class="hero-cap"><span>${esc(book.subject)}</span><b>${esc(book.title)}</b></div>`
-      : '<div class="muted small">듣는 과정이 없습니다.</div>';
-    const nextBox = v.next
-      ? `<div class="hero-label">다음 수업</div><div class="hero-date">${md(v.next.date)}</div>
-         <div class="hero-time">${esc(v.next.time)}</div><span class="dday">${daysFrom(v.today, v.next.date)}</span>
-         ${v.next.memo ? `<div class="muted small">${esc(v.next.memo)}</div>` : ''}`
-      : '<div class="hero-label">다음 수업</div><div class="muted small">아직 잡히지 않았습니다.</div>';
+    const dd = v.next ? Math.round((new Date(v.next.date + 'T00:00:00') - new Date(v.today + 'T00:00:00')) / 864e5) : null;
+    const ddText = dd === null ? '' : dd === 0 ? 'D-DAY' : 'D-' + dd;
+    const hero = `<section class="hero">
+      <div class="hero-main">
+        <div class="hero-label">다음 수업</div>
+        ${v.next ? `<div class="hero-date">${md(v.next.date)}</div>
+          <div class="hero-when">${esc(v.next.time)} <span class="hero-dd">${ddText}</span></div>
+          ${v.next.memo ? `<div class="hero-memo">${esc(v.next.memo)}</div>` : ''}`
+        : '<div class="hero-when">아직 잡히지 않았어요</div>'}
+        ${book ? `<div class="hero-book"><span>${esc(book.subject)}</span> ${esc(book.title)}</div>
+          <div class="hero-bar"><i style="width:${Math.round((book.rate || 0) * 100)}%"></i></div>
+          <div class="hero-rate">진도 <b>${pct(book.rate)}</b></div>` : ''}
+      </div>
+      ${book ? `<div class="hero-cover">${coverHTML(book)}</div>` : ''}
+    </section>`;
     const ct = v.currentTasks;
     const item = t => mine
       ? `<li class="row"><label class="check grow ${t.self ? 'done' : ''}"><input type="checkbox" data-self="${esc(t.id)}" ${t.self ? 'checked' : ''}>
           <span>${esc(t.text)}</span></label>${t.state !== '미검사' ? stateTag(t.state) : ''}</li>`
       : `<li class="row"><span class="grow">${esc(t.text)}</span>${t.self ? '<span class="tag self">학생 체크</span>' : ''}${stateTag(t.state)}</li>`;
+    const doneN = ct.items.filter(t => t.self).length;
     const tasks = ct.items.length
-      ? `<div class="muted small">${md(ct.date)}에 낸 과제${mine ? ' · 한 과제는 체크하세요' : ''}</div><ul class="list">${ct.items.map(item).join('')}</ul>`
+      ? `<div class="muted small">${md(ct.date)}에 낸 과제${mine ? ' · 끝낸 건 체크!' : ''}</div><ul class="list tasks">${ct.items.map(item).join('')}</ul>`
       : '<div class="muted">과제가 없습니다.</div>';
     const lp = v.lastProgress;
     const last = lp.items.length
       ? `<div class="muted small">${md(lp.date)} 수업</div>${lessonHTML(lp.items)}`
       : '<div class="muted">아직 기록이 없습니다.</div>';
     return `<div class="today">${longDate(v.today)}</div>
-      <div class="hero"><section class="card hero-box">${bookBox}</section><section class="card hero-box">${nextBox}</section></div>
-      <section class="card hl" style="margin-top:10px"><h2>이번 과제</h2>${tasks}</section>
-      <section class="card" style="margin-top:10px"><h2>지난 수업에 한 것</h2>${last}</section>`;
+      ${hero}
+      <section class="card todo"><div class="card-head"><h2>이번 과제</h2>${ct.items.length ? `<span class="count-pill">${doneN}/${ct.items.length}</span>` : ''}</div>${tasks}</section>
+      <section class="card note"><h2>지난 수업에 한 것</h2>${last}</section>`;
   }
 
   // 학습 보고서: 출석(8회) → 숙제 완료율 → 목차별 진도 → 이번 달에 한 것 → 최근 4회 과제
@@ -393,6 +401,8 @@
       cb.onchange = () => {
         const on = cb.checked, label = cb.closest('label');
         label.classList.toggle('done', on); cb.disabled = true;
+        const pill = $('pane').querySelector('.count-pill');
+        if (pill) { const all = $('pane').querySelectorAll('[data-self]'); pill.textContent = [...all].filter(x => x.checked).length + '/' + all.length; }
         api('checkMyTask', {id: cb.dataset.self, done: on})
           .then(j => { S.view = j.view; })
           .catch(e => { cb.checked = !on; label.classList.toggle('done', !on); if (!e.handled) toast(e.message); })
