@@ -417,19 +417,23 @@
     if (!v.grades) return '';
     const kinds = v.gradeKinds || {};
     const blocks = [];
+    const teacher = S.me && S.me.role === 'teacher';
     (v.gradeSubjects || []).forEach(sub => ['내신', '모의고사'].forEach(kind => {
       const list = v.grades.filter(g => g.subject === sub && g.kind === kind);
       if (!list.length) return;
       const first = list[0], last = list[list.length - 1];
       const diff = first.grade - last.grade;
+      // 성적이 오른 경우만 학생 화면에 보임 (선생님 화면에는 모두 보이고 표시만 붙음)
+      if (diff <= 0 && !teacher) return;
       const sum = list.length === 1 ? `처음 입력 <b>${first.grade}등급</b>`
         : `처음 <b>${first.grade}등급</b> → 지금 <b>${last.grade}등급</b>${diff > 0 ? ` <span class="tag 완료">${diff}등급 올림</span>` : ''}`;
-      blocks.push(`<div class="gblock"><div class="row"><b class="grow">${esc(sub)} ${kind}</b><span class="small">${sum}</span></div>
+      const hiddenNote = diff <= 0 ? '<div class="small muted">오르지 않아 학생 화면에는 안 보임</div>' : '';
+      blocks.push(`<div class="gblock"><div class="row"><b class="grow">${esc(sub)} ${kind}</b><span class="small">${sum}</span></div>${hiddenNote}
         ${list.length > 1 ? gradeChart(list, (kinds[kind] || {}).max || 9) : ''}
         <table class="gtable small"><tr><th>시험</th><th>등급</th><th>원점수</th></tr>${list.map(g =>
           `<tr><td>${esc(g.exam)}</td><td>${g.grade}</td><td>${g.raw == null ? '—' : g.raw}</td></tr>`).join('')}</table></div>`);
     }));
-    const teacher = S.me && S.me.role === 'teacher';
+    if (!teacher && !blocks.length) return '';
     const status = v.needGrades ? '<span class="tag 미검사">학생 입력 기다리는 중</span> <button class="btn small" id="cancelGrades">요청 취소</button>'
       : (v.gradesDate ? `<span class="small muted">마지막 입력 ${md(v.gradesDate)}</span>` : '');
     return `<section class="card span2"><div class="row"><h2 class="grow" style="margin:0">성적 변화</h2>
