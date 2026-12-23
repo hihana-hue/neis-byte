@@ -332,10 +332,10 @@
     t.parentNode.querySelectorAll('.sw-dot').forEach((d, k) => d.classList.toggle('on', k === i));
   }, true);
 
-  // 학생 화면 출석: 3×3 칸, 가운데는 돌 블록, 출석하면 금괴가 아래 줄부터 채워짐 (8회 과정일 때)
+  // 학생 화면 출석: 3×3 칸, 가운데는 돌 블록, 출석하면 금괴가 왼쪽 위부터 시계 방향으로 채워짐 (8회 과정일 때)
   function craftHTML(n, size) {
     if (size !== 8) return '';
-    const order = [6, 7, 8, 3, 5, 0, 1, 2];   // 칸 번호(0~8): 아래 줄 → 가운데 줄 → 위 줄
+    const order = [0, 1, 2, 5, 8, 7, 6, 3];   // 칸 번호(0~8): 왼쪽 위 → 오른쪽 → 아래로 → 왼쪽 → 위로 (시계 방향)
     const cells = Array.from({length: 9}, (_, i) => i === 4 ? 'core' : (order.indexOf(i) < n ? 'gold' : ''));
     return `<div class="craft" role="img" aria-label="출석 ${n}/8">${cells.map(c => `<i class="${c}"></i>`).join('')}</div>`;
   }
@@ -813,10 +813,10 @@
             <button class="btn small ${l.done ? 'on' : ''}" data-edone>단원 완료</button>
             <button class="btn small primary" data-esave>저장</button>
             <button class="btn small ghost" data-ecancel>취소</button></div>`
-        : `<div class="logrow"><span class="ld">${md(l.date)}</span><span class="lm">${l.memo ? esc(l.memo) : '<i>메모 없음</i>'}</span>${l.done ? '<span class="tag done">완료</span>' : ''}
+        : `<div class="logrow"><span class="ld">${md(l.date)}</span><span class="lm">${l.memo ? esc(l.memo) : '<i>메모 없음</i>'}</span>${l.done ? '<span class="tag done heart-only" title="완료" aria-label="완료"></span>' : ''}
             <button class="btn small ghost icon edit-i" data-open="${esc(l.id)}" title="수정" aria-label="수정">수정</button><button class="btn small ghost danger icon del-i" data-del="${esc(l.id)}" title="삭제" aria-label="삭제">삭제</button></div>`).join('');
       return head + `<div class="unit" data-code="${esc(u.code)}">
-        <button class="upick ${pick ? 'on' : ''}" data-pick aria-pressed="${pick ? 'true' : 'false'}"><i class="box"></i><b>${esc(u.code)}</b> ${esc(u.name)}${u.done ? ' <span class="tag done">완료한 단원</span>' : ''}</button>
+        <button class="upick ${pick ? 'on' : ''} ${u.done ? 'udone' : ''}" data-pick aria-pressed="${pick ? 'true' : 'false'}"><i class="box"></i><span class="uname"><b>${esc(u.code)}</b> ${esc(u.name)}</span>${u.done ? ' <span class="tag done heart-only" title="완료한 단원" aria-label="완료한 단원"></span>' : ''}</button>
         <div class="side">${pick ? `<div class="edit newlog"><label class="lbl">오늘 한 곳</label><input class="text memo-in" data-memo placeholder="예: 유형 1~6, 개념 정리" value="${esc(pick.memo)}" maxlength="200">
           <button class="btn small ${pick.done ? 'on' : ''}" data-done>단원 완료</button></div>` : ''}
           <div class="logs">${logs || (u.counts ? '' : '<span>진도율 제외</span>')}</div></div></div>`;
