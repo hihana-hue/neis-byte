@@ -49,6 +49,7 @@ const ACTIONS_ = {
   setAttendance: req => setAttendance_(req),
   startCycle: req => startCycle_(req),
   saveGrades: req => saveGrades_(req),
+  checkMyTask: req => checkMyTask_(req),
   requestGrades: req => requestGrades_(req),
   checkTasks: req => checkTasks_(req),
   deleteTask: req => deleteRecord_(req, '과제', '과제ID'),
@@ -189,7 +190,7 @@ function studentView_(db, sid) {
   });
   const tasks = db.tasks.filter(t => str_(t['학생ID']) === sid).map(t => ({
     id: str_(t['과제ID']), date: date_(t['낸 날짜']), text: str_(t['과제 내용']), state: taskState_(t),
-    checked: date_(t['검사일']), memo: str_(t['메모']),
+    checked: date_(t['검사일']), memo: str_(t['메모']), self: t['학생체크'] === true,
   })).sort(byDate_);
   const lastTaskDate = tasks.length ? tasks[tasks.length - 1].date : '';
   const lastProgressDate = progress.reduce((m, p) => (p.date > m ? p.date : m), '');
@@ -366,6 +367,19 @@ function saveGrades_(req) {
     });
     if (rows.length) appendRows_('성적', rows);
     setCells_('학생', row._row, {'학교': school, '학년': year, '성적입력일': today});
+    return {view: studentView_(db_(), sid)};
+  });
+}
+
+// 학생이 '했어요' 체크. 선생님 검사 결과(상태)와는 따로 저장됩니다.
+function checkMyTask_(req) {
+  const acc = session_(req);
+  if (acc.role !== 'student') throw new Error('학생 화면에서 체크합니다.');
+  const sid = acc.studentId;
+  return withLock_(() => {
+    const row = rows_('과제').find(r => str_(r['과제ID']) === String(req.id) && str_(r['학생ID']) === sid);
+    if (!row) throw new Error('과제를 찾을 수 없습니다.');
+    setCells_('과제', row._row, {'학생체크': req.done === true});
     return {view: studentView_(db_(), sid)};
   });
 }

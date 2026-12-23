@@ -38,7 +38,7 @@ const sheets = {
   '목차': makeSheet([['책ID', '순번', '대단원', '항목코드', '항목명', '진도율 포함'], ['B001', 2, 'Ⅰ', 'B', '중복조합', true], ['B001', 1, 'Ⅰ', 'A', '여러 가지 순열', true], ['B001', 3, 'S', 'M1', '1회 모의고사', false], ['', '', '', '', '', false]]),
   '수강책': makeSheet([['학생ID', '책ID', '상태', '시작일'], ['S01', 'B001', '진행', '']]),
   '진도기록': makeSheet([['기록ID', '날짜', '학생ID', '책ID', '항목코드', '메모', '단원끝']]),
-  '과제': makeSheet([['과제ID', '낸 날짜', '학생ID', '과제 내용', '상태', '검사일', '메모']]),
+  '과제': makeSheet([['과제ID', '낸 날짜', '학생ID', '과제 내용', '상태', '검사일', '메모', '학생체크']]),
 };
 
 const props = new Map();
@@ -156,6 +156,15 @@ assert.equal(call({action: 'saveGrades', token: teacher, school: 'x', year: '고
 assert.equal(call({action: 'requestGrades', token: teacher, studentId: 'S01'}).view.needGrades, true);
 // 해당 없음만 골라도 저장되고 다시 뜨지 않음
 assert.equal(call({action: 'saveGrades', token: student.token, school: '한빛고', year: '고3', entries: []}).view.needGrades, false);
+
+// 학생 체크: 자기 과제만, 선생님 상태와 별개
+let tid = call({action: 'home', token: student.token}).view.tasks[0].id;
+let sv = call({action: 'checkMyTask', token: student.token, id: tid, done: true}).view;
+assert.equal(sv.tasks.find(t => t.id === tid).self, true);
+assert.equal(sv.tasks.find(t => t.id === tid).state, '완료');
+assert.equal(call({action: 'checkMyTask', token: student.token, id: tid, done: false}).view.tasks.find(t => t.id === tid).self, false);
+assert.equal(call({action: 'checkMyTask', token: teacher, id: tid, done: true}).ok, false);
+assert.equal(call({action: 'checkMyTask', token: student.token, id: 'nope', done: true}).ok, false);
 
 // 핀을 바꾸면 기존 로그인은 끊김
 sheets['계정'].data[2][0] = '5555';

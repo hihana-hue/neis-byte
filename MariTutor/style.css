@@ -210,3 +210,22 @@ input.raw { width: 80px; min-height: 30px; padding: 3px 7px; }
 .gtable { border-collapse: collapse; margin-top: 4px; }
 .gtable th, .gtable td { padding: 2px 10px 2px 0; text-align: left; }
 .gtable th { color: var(--sub); font-weight: 600; }
+
+/* HOME 첫 줄: 책 | 다음 수업 — 같은 너비·같은 높이 */
+.hero { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.hero-box { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 4px; min-height: 176px; padding: 12px 10px; }
+.hero-box .cover { width: 76px; height: 104px; }
+.hero-cap { display: flex; flex-direction: column; line-height: 1.3; }
+.hero-cap span { font-size: .78rem; color: var(--sub); }
+.hero-cap b { font-size: .98rem; }
+.hero-label { font-size: .8rem; font-weight: 700; color: var(--sub); }
+.hero-date { font-size: 1.55rem; font-weight: 800; line-height: 1.15; color: var(--ink); }
+.hero-time { font-size: 1.05rem; font-weight: 700; color: var(--brand); }
+.dday { display: inline-block; padding: 1px 9px; border-radius: 10px; background: var(--brand-soft); color: var(--brand); font-size: .78rem; font-weight: 700; }
+
+/* 학생 과제 체크 */
+label.check { display: flex; align-items: center; gap: 8px; cursor: pointer; min-height: 30px; }
+label.check input { width: 20px; height: 20px; flex: none; accent-color: var(--brand); margin: 0; }
+label.check.done span { text-decoration: line-through; color: var(--sub); }
+.tag.self { background: var(--ok-soft); color: var(--ok); }
+.btn.s-미검사.on { background: var(--brand-soft); border-color: var(--brand); color: var(--brand); }

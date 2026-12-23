@@ -32,8 +32,8 @@
     const n = Math.round((new Date(d + 'T00:00:00') - new Date(today + 'T00:00:00')) / 864e5);
     return n === 0 ? '오늘' : n === 1 ? '내일' : n + '일 뒤';
   }
-  // 시트 값은 '미검사'지만 화면에는 '검사 전'으로 보여 줍니다.
-  const stateLabel = s => (s === '미검사' ? '검사 전' : s);
+  // 시트 값은 '미검사'지만 화면에는 '확인 전'으로 보여 줍니다.
+  const stateLabel = s => (s === '미검사' ? '확인 전' : s);
   const stateTag = s => `<span class="tag ${s}">${stateLabel(s)}</span>`;
   let toastTimer;
   function toast(msg) {
@@ -197,7 +197,7 @@
         <li><i style="background:var(--ok)"></i>완료 <b>${tr.full}</b></li>
         <li><i style="background:var(--part)"></i>부분 <b>${tr.part}</b></li>
         <li><i style="background:var(--bad)"></i>미완료 <b>${tr.miss}</b></li>
-        <li class="muted small">부분 완료는 0.5개로 계산 · 검사 전 과제는 빠짐</li></ul></div>`;
+        <li class="muted small">부분 완료는 0.5개로 계산 · 확인 전 과제는 빠짐</li></ul></div>`;
   }
 
   function taskListHTML(items) {
@@ -208,28 +208,34 @@
       ${i.memo ? `<div class="memo">${esc(i.memo)}</div>` : ''}</li>`).join('')}</ul>`;
   }
 
-  // HOME: 이번 과제 → 듣는 과정(책)·다음 수업 → 지난 수업에 한 것
-  function homeHTML(v) {
-    const ct = v.currentTasks;
-    const tasks = ct.items.length
-      ? `<div class="muted small">${md(ct.date)}에 낸 과제</div>${taskListHTML(ct.items)}`
-      : '<div class="muted">과제가 없습니다.</div>';
+  // HOME: [책 | 다음 수업] 같은 크기 두 칸 → 이번 과제(학생은 체크박스) → 지난 수업에 한 것
+  function homeHTML(v, mine) {
     const active = v.books.filter(b => b.status !== '완료');
-    const course = (active.length ? active : v.books).map(b => `<div class="course">${coverHTML(b)}
-        <div><div class="muted small">${esc(b.subject)}</div><div class="course-title">${esc(b.title)}</div>
-        <div class="muted small">진도율 ${pct(b.rate)}</div></div></div>`).join('') || '<div class="muted">듣는 과정이 없습니다.</div>';
-    const next = v.next
-      ? `다음 수업 <b>${md(v.next.date)} ${esc(v.next.time)}</b> · ${daysFrom(v.today, v.next.date)}${v.next.memo ? ' · ' + esc(v.next.memo) : ''}`
-      : '다음 수업이 아직 잡히지 않았습니다.';
+    const book = (active.length ? active : v.books)[0];
+    const bookBox = book
+      ? `${coverHTML(book)}<div class="hero-cap"><span>${esc(book.subject)}</span><b>${esc(book.title)}</b></div>`
+      : '<div class="muted small">듣는 과정이 없습니다.</div>';
+    const nextBox = v.next
+      ? `<div class="hero-label">다음 수업</div><div class="hero-date">${md(v.next.date)}</div>
+         <div class="hero-time">${esc(v.next.time)}</div><span class="dday">${daysFrom(v.today, v.next.date)}</span>
+         ${v.next.memo ? `<div class="muted small">${esc(v.next.memo)}</div>` : ''}`
+      : '<div class="hero-label">다음 수업</div><div class="muted small">아직 잡히지 않았습니다.</div>';
+    const ct = v.currentTasks;
+    const item = t => mine
+      ? `<li class="row"><label class="check grow ${t.self ? 'done' : ''}"><input type="checkbox" data-self="${esc(t.id)}" ${t.self ? 'checked' : ''}>
+          <span>${esc(t.text)}</span></label>${t.state !== '미검사' ? stateTag(t.state) : ''}</li>`
+      : `<li class="row"><span class="grow">${esc(t.text)}</span>${t.self ? '<span class="tag self">학생 체크</span>' : ''}${stateTag(t.state)}</li>`;
+    const tasks = ct.items.length
+      ? `<div class="muted small">${md(ct.date)}에 낸 과제${mine ? ' · 한 과제는 체크하세요' : ''}</div><ul class="list">${ct.items.map(item).join('')}</ul>`
+      : '<div class="muted">과제가 없습니다.</div>';
     const lp = v.lastProgress;
     const last = lp.items.length
       ? `<div class="muted small">${md(lp.date)} 수업</div>${lessonHTML(lp.items)}`
       : '<div class="muted">아직 기록이 없습니다.</div>';
     return `<div class="today">${longDate(v.today)}</div>
-      <div class="grid two">
-      <section class="card span2 hl"><h2>이번 과제</h2>${tasks}</section>
-      <section class="card"><h2>지금 듣는 과정</h2>${course}<div class="next small">${next}</div></section>
-      <section class="card"><h2>지난 수업에 한 것</h2>${last}</section></div>`;
+      <div class="hero"><section class="card hero-box">${bookBox}</section><section class="card hero-box">${nextBox}</section></div>
+      <section class="card hl" style="margin-top:10px"><h2>이번 과제</h2>${tasks}</section>
+      <section class="card" style="margin-top:10px"><h2>지난 수업에 한 것</h2>${last}</section>`;
   }
 
   // 학습 보고서: 출석(8회) → 숙제 완료율 → 목차별 진도 → 이번 달에 한 것 → 최근 4회 과제
@@ -381,7 +387,18 @@
     main.querySelector('.tabs').onclick = e => {
       const b = e.target.closest('[data-tab]'); if (b) { S.tab = b.dataset.tab; renderStudent(); }
     };
-    $('pane').innerHTML = S.tab === 'report' ? reportHTML(S.view) : homeHTML(S.view);
+    $('pane').innerHTML = S.tab === 'report' ? reportHTML(S.view) : homeHTML(S.view, true);
+    // 학생 체크: 체크하면 취소줄, 풀면 취소줄 없어짐. 화면은 바로 바꾸고 저장은 뒤에서.
+    $('pane').querySelectorAll('[data-self]').forEach(cb => {
+      cb.onchange = () => {
+        const on = cb.checked, label = cb.closest('label');
+        label.classList.toggle('done', on); cb.disabled = true;
+        api('checkMyTask', {id: cb.dataset.self, done: on})
+          .then(j => { S.view = j.view; })
+          .catch(e => { cb.checked = !on; label.classList.toggle('done', !on); if (!e.handled) toast(e.message); })
+          .finally(() => { cb.disabled = false; });
+      };
+    });
   }
 
   /* ---------- 선생님: 학생 목록 ---------- */
@@ -451,8 +468,8 @@
     const row = t => {
       const cur = S.checks[t.id] || t.state;
       return `<div class="task" data-id="${esc(t.id)}" data-orig="${esc(t.state)}"><div><div>${esc(t.text)}</div>
-        <div class="muted small">${md(t.date)}에 낸 과제${t.checked ? ' · ' + md(t.checked) + ' 검사' : ''}</div></div>
-        <div class="row">${['완료', '부분', '미완료'].map(s => `<button class="btn small s-${s} ${cur === s ? 'on' : ''}" data-s="${s}">${s}</button>`).join('')}</div></div>`;
+        <div class="muted small">${md(t.date)}에 낸 과제${t.checked ? ' · ' + md(t.checked) + ' 검사' : ''}${t.self ? ' · <span class="tag self">학생 체크함</span>' : ''}</div></div>
+        <div class="row">${['미검사', '완료', '부분', '미완료'].map(s => `<button class="btn small s-${s} ${cur === s ? 'on' : ''}" data-s="${s}">${stateLabel(s)}</button>`).join('')}</div></div>`;
     };
     const changed = Object.keys(S.checks).length;
     pane().innerHTML = help('과제마다 결과 버튼을 누르고 <b>검사 저장</b>을 누르세요. 낸 날짜나 내용을 고치려면 <b>출석·과제</b> 탭에서 고칩니다.') +
