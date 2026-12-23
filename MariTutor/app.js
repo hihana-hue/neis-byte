@@ -118,15 +118,22 @@
       try {
         const j = await api('login', {pin: pin});
         S.token = j.token; S.me = j.me; save(KEY.token, j.token); save(KEY.me, JSON.stringify(j.me));
-        try { localStorage.setItem('mt_pinlen', String(pin.length)); } catch (_) {}
+        try { localStorage.setItem('mt_pinlen', String(Math.max(known, pin.length))); } catch (_) {}
         await start();
-      } catch (e) { pin = ''; dots(); $('err').textContent = e.message; }
+      } catch (e) {
+        if (autoTried) { known = 0; try { localStorage.removeItem('mt_pinlen'); } catch (_) {} }
+        autoTried = false; pin = ''; dots(); $('err').textContent = e.message;
+      }
     });
-    // 이 기기에서 한 번 로그인했으면 그 자리수를 기억해 두고, 다 누르면 확인 없이 바로 들어갑니다.
-    // (핀 자리수는 기기에만 저장. 처음 쓰는 기기에서는 확인을 한 번 눌러야 합니다.)
+    // 이 기기에서 로그인한 핀 중 가장 긴 자리수를 기억해 두고, 그만큼 누르면 확인 없이 바로 들어갑니다.
+    // 짧은 핀(다른 사람)은 확인을 누릅니다. 한 기기를 선생님·학생이 같이 써도 중간에 잘못 보내지 않게 하려는 것.
+    // 자동으로 보낸 것이 틀리면 그 자리수 기억을 지워서, 틀린 시도가 반복되지 않게 합니다.
     let known = 0;
     try { known = Number(localStorage.getItem('mt_pinlen')) || 0; } catch (_) {}
-    const auto = () => { if (known >= 4 && pin.length === known) submit($('pad').querySelector('[data-n=ok]')); };
+    let autoTried = false;
+    const auto = () => {
+      if (known >= 4 && pin.length === known) { autoTried = true; submit($('pad').querySelector('[data-n=ok]')); }
+    };
     $('pad').onclick = e => {
       const b = e.target.closest('button'); if (!b) return;
       const n = b.dataset.n;
@@ -137,6 +144,7 @@
     };
     document.onkeydown = e => {
       if (!$('pad')) { document.onkeydown = null; return; }
+      if (/^\d$|^Enter$|^Backspace$/.test(e.key)) e.preventDefault(); // 눌린 버튼이 한 번 더 눌리지 않게
       if (/^\d$/.test(e.key) && pin.length < 12) { pin += e.key; dots(); auto(); }
       else if (e.key === 'Backspace') { pin = pin.slice(0, -1); dots(); }
       else if (e.key === 'Enter') submit($('pad').querySelector('[data-n=ok]'));
