@@ -311,13 +311,13 @@
       </div>`;
     };
     main.innerHTML = `<div class="login-wide">
-      <p class="help">처음 한 번만 적어 주세요. 다음 시험을 본 뒤 선생님이 요청하면 다시 적습니다.</p>
+      <p class="help">선생님이 성적 입력을 요청했어요. 최근에 받은 성적을 적어 주세요.</p>
       <section class="card"><h2>학교·학년</h2>
         <input class="text" id="gSchool" maxlength="40" placeholder="학교 이름" value="${esc(F.school)}">
         <div class="row" style="margin-top:6px">${(v.schoolYears || []).map(y => `<button class="btn small ${F.year === y ? 'on' : ''}" data-year="${y}">${y}</button>`).join('')}</div></section>
       ${(v.gradeSubjects || []).map(sub => `<section class="card" style="margin-top:10px"><h2>${esc(sub)}</h2>
         ${rowHTML(sub, '내신')}${rowHTML(sub, '모의고사')}</section>`).join('')}
-      <div class="savebar"><button class="btn primary" id="gSave">저장하고 시작</button></div></div>`;
+      <div class="savebar"><button class="btn primary" id="gSave">저장하기</button></div></div>`;
     $('gSchool').oninput = e => { F.school = e.target.value; };
     main.querySelectorAll('[data-year]').forEach(b => { b.onclick = () => { F.year = b.dataset.year; renderGradeForm(); }; });
     main.querySelectorAll('[data-row]').forEach(el => {
@@ -381,9 +381,10 @@
           `<tr><td>${esc(g.exam)}</td><td>${g.grade}</td><td>${g.raw == null ? '—' : g.raw}</td></tr>`).join('')}</table></div>`);
     }));
     const teacher = S.me && S.me.role === 'teacher';
-    const status = v.needGrades ? '<span class="tag 미검사">학생 입력 기다리는 중</span>' : (v.gradesDate ? `<span class="small muted">마지막 입력 ${md(v.gradesDate)}</span>` : '');
+    const status = v.needGrades ? '<span class="tag 미검사">학생 입력 기다리는 중</span> <button class="btn small" id="cancelGrades">요청 취소</button>'
+      : (v.gradesDate ? `<span class="small muted">마지막 입력 ${md(v.gradesDate)}</span>` : '');
     return `<section class="card span2"><div class="row"><h2 class="grow" style="margin:0">성적 변화</h2>
-        ${teacher ? status + (v.needGrades ? '' : ' <button class="btn small" id="askGrades">성적 다시 입력 요청</button>') : ''}</div>
+        ${teacher ? status + (v.needGrades ? '' : ' <button class="btn small" id="askGrades">성적 입력 요청 보내기</button>') : ''}</div>
       <div class="gblocks">${blocks.join('') || '<p class="muted" style="margin:6px 0 0">아직 입력한 성적이 없습니다.</p>'}</div></section>`;
   }
 
@@ -463,9 +464,14 @@
     pane().innerHTML = reportHTML(S.view);
     const ask = $('askGrades');
     if (ask) ask.onclick = () => run(ask, async () => {
-      if (!confirm('다음에 학생이 로그인하면 성적 입력 화면이 뜹니다. 요청할까요?')) return;
+      if (!confirm('학생이 다음에 앱을 열면 성적 입력 화면이 뜹니다. 보낼까요?')) return;
       applyView(await api('requestGrades', {studentId: S.sid}));
-      toast('성적 입력을 요청했습니다.');
+      toast('성적 입력 요청을 보냈습니다.');
+    });
+    const cancel = $('cancelGrades');
+    if (cancel) cancel.onclick = () => run(cancel, async () => {
+      applyView(await api('requestGrades', {studentId: S.sid, on: false}));
+      toast('요청을 취소했습니다.');
     });
   }
   function applyView(j) { S.view = j.view; S.edit = ''; renderTeacherStudent(); }

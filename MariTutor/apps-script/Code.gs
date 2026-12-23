@@ -216,9 +216,9 @@ function studentView_(db, sid) {
     attendance: attendance_(attendDates_(db, student), 8),
     attendedDates: db.attend.filter(a => str_(a['학생ID']) === sid).map(a => date_(a['날짜'])).filter(Boolean).sort(),
     cycleStart: date_(student['회차시작일']),
-    // 성적입력일이 비어 있으면 학생이 로그인할 때 성적 입력 화면이 뜹니다.
+    // 선생님이 '성적 입력 요청'을 보냈을 때(성적입력요청 = TRUE)만 학생 화면에 입력 화면이 뜹니다.
     gradesDate: date_(student['성적입력일']),
-    needGrades: !date_(student['성적입력일']),
+    needGrades: student['성적입력요청'] === true,
     gradeSubjects: gradeSubjects_(db, sid),
     gradeKinds: GRADE_KINDS_,
     schoolYears: SCHOOL_YEARS_,
@@ -366,7 +366,7 @@ function saveGrades_(req) {
         '시험명': en.kind === '모의고사' ? en.exam + ' 모의고사' : en.exam, '과목': en.subject, '등급': grade, '원점수': raw};
     });
     if (rows.length) appendRows_('성적', rows);
-    setCells_('학생', row._row, {'학교': school, '학년': year, '성적입력일': today});
+    setCells_('학생', row._row, {'학교': school, '학년': year, '성적입력일': today, '성적입력요청': false});
     return {view: studentView_(db_(), sid)};
   });
 }
@@ -390,7 +390,7 @@ function requestGrades_(req) {
   return withLock_(() => {
     const row = rows_('학생').find(s => str_(s['학생ID']) === sid);
     if (!row) throw new Error('학생 정보를 찾을 수 없습니다.');
-    setCells_('학생', row._row, {'성적입력일': ''});
+    setCells_('학생', row._row, {'성적입력요청': req.on !== false});
     return {view: studentView_(db_(), sid)};
   });
 }

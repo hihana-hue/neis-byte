@@ -29,7 +29,7 @@ function makeSheet(rows) {
 
 const sheets = {
   '계정': makeSheet([['핀번호', '이름', '역할', '학생ID', '사용'], ['987654', '선생님', '선생님', '', true], ['1234', '테스트학생', '학생', 'S01', true], ['', '', '', '', false]]),
-  '학생': makeSheet([['학생ID', '이름', '학년', '학교', '메모', '회차시작일', '성적입력일'], ['S01', '테스트학생', '고3', '', '', '', '']]),
+  '학생': makeSheet([['학생ID', '이름', '학년', '학교', '메모', '회차시작일', '성적입력일', '성적입력요청'], ['S01', '테스트학생', '고3', '', '', '', '', false]]),
   '과목': makeSheet([['과목ID', '과목명', '성적과목'], ['SUB1', '확률과 통계', '수학'], ['SUB4', '과학', '과학']]),
   '성적': makeSheet([['성적ID', '입력일', '학생ID', '구분', '시험명', '과목', '등급', '원점수']]),
   '출석': makeSheet([['출석ID', '날짜', '학생ID', '메모']]),
@@ -140,8 +140,14 @@ assert.equal(context.attendance_(Array.from({length: 9}, (_, i) => 'd' + i), 8).
 assert.equal(context.attendance_(Array.from({length: 8}, (_, i) => 'd' + i), 8).pos, 8);
 
 // 성적 입력: 처음엔 입력 화면, 듣는 과목(수학)만, 저장 후엔 안 뜸, 선생님 요청 시 다시 뜸
+// 처음엔 안 뜸 → 선생님이 요청을 보내야 뜸
 let g = call({action: 'home', token: student.token}).view;
+assert.equal(g.needGrades, false);
+g = call({action: 'requestGrades', token: teacher, studentId: 'S01'}).view;
 assert.equal(g.needGrades, true);
+assert.equal(call({action: 'requestGrades', token: teacher, studentId: 'S01', on: false}).view.needGrades, false);
+call({action: 'requestGrades', token: teacher, studentId: 'S01'});
+assert.equal(call({action: 'requestGrades', token: student.token, studentId: 'S01'}).ok, false);
 assert.deepEqual(g.gradeSubjects, ['수학']);
 assert.match(call({action: 'saveGrades', token: student.token, school: '한빛고', year: '고3',
   entries: [{kind: '내신', exam: '2학기 기말', subject: '수학', grade: 6}]}).error, /1~5/);
