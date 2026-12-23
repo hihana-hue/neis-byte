@@ -222,11 +222,19 @@
     return `<ul class="list">${items.map(t => `<li class="row"><span class="grow">${esc(t.text)}</span>${stateTag(t.state)}</li>`).join('')}</ul>`;
   }
   function lessonHTML(items) {
+    const seen = {};
+    items = items.reduce((out, i) => {
+      const k = (i.book || '') + '|' + i.code;
+      if (!seen[k]) { seen[k] = Object.assign({}, i); out.push(seen[k]); return out; }
+      const m = seen[k]; m.done = m.done || i.done;
+      if (i.memo && (m.memo || '').indexOf(i.memo) < 0) m.memo = m.memo ? m.memo + ' · ' + i.memo : i.memo;
+      return out;
+    }, []);
     return `<ul class="list">${items.map(i => `<li><b>${esc(i.code)}</b> ${esc(i.name)} ${i.done ? '<span class="tag done">단원 완료</span>' : ''}
       ${i.memo ? `<div class="memo">${esc(i.memo)}</div>` : ''}</li>`).join('')}</ul>`;
   }
 
-  // HOME: [책 | 다음 수업] 같은 크기 두 칸 → 이번 과제(학생은 체크박스) → 지난 수업에 한 것
+  // HOME: [책 | 다음 수업] 같은 크기 두 칸 → 이번 과제(학생은 체크박스) → 지난 수업내용
   function homeHTML(v, mine) {
     const active = v.books.filter(b => b.status !== '완료');
     const book = (active.length ? active : v.books)[0];
@@ -261,14 +269,14 @@
     return `<div class="today">${longDate(v.today)}</div>
       ${hero}
       <section class="card todo"><div class="card-head"><h2>이번 과제</h2>${ct.items.length ? `<span class="count-pill">${doneN}/${ct.items.length}</span>` : ''}</div>${tasks}</section>
-      <section class="card note"><h2>지난 수업에 한 것</h2>${last}</section>`;
+      <section class="card note"><h2>지난 수업내용</h2>${last}</section>`;
   }
 
   // 학습 보고서: 출석(8회) → 숙제 완료율 → 목차별 진도 → 이번 달에 한 것 → 최근 4회 과제
   // 수업 2회씩 한 장, 옆으로 넘기기 (최신이 첫 장)
   function swipeHTML(items) {
     const pages = [];
-    for (let i = 0; i < items.length; i += 2) pages.push(items.slice(i, i + 2).join(''));
+    for (let i = 0; i < items.length; i += 1) pages.push(items[i]);
     if (pages.length < 2) return pages.join('');
     return `<div class="swipe"><div class="swipe-track">${pages.map(p => `<div class="swipe-page">${p}</div>`).join('')}</div>
       <div class="swipe-dots">${pages.map((_, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}<span>← 밀어서 이전</span></div></div>`;
@@ -443,6 +451,36 @@
       <div class="gblocks">${blocks.join('') || '<p class="muted" style="margin:6px 0 0">아직 입력한 성적이 없습니다.</p>'}</div></section>`;
   }
 
+  // 옆으로 밀기: 가로로 충분히 밀었을 때만 (세로 스크롤·카드 안 스와이프·그래프는 제외)
+  function pageSwipe(el, go) {
+    let x0 = null, y0 = 0;
+    el.addEventListener('touchstart', e => {
+      if (e.touches.length !== 1 || e.target.closest('.swipe, .gwrap, input, textarea')) { x0 = null; return; }
+      x0 = e.touches[0].clientX; y0 = e.touches[0].clientY;
+    }, {passive: true});
+    el.addEventListener('touchend', e => {
+      if (x0 === null) return;
+      const t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0;
+      x0 = null;
+      if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.8) go(dx < 0 ? -1 : 1);
+    }, {passive: true});
+  }
+  // 학생 체크 저장: 누르는 대로 화면은 바로 바뀌고, 서버엔 마지막 상태를 차례로 보냄 (저장 중에도 다시 누를 수 있음)
+  const selfWant = {}, selfBusy = {};
+  function saveSelf(id, on) {
+    selfWant[id] = on;
+    if (selfBusy[id]) return;
+    selfBusy[id] = true;
+    const send = want => api('checkMyTask', {id, done: want})
+      .then(j => { if (selfWant[id] === want) { S.view = j.view; selfBusy[id] = false; } else send(selfWant[id]); })
+      .catch(e => {
+        selfBusy[id] = false;
+        const cb = document.querySelector('[data-self="' + CSS.escape(id) + '"]');
+        if (cb) { cb.checked = !want; cb.closest('label').classList.toggle('done', !want); }
+        if (!e.handled) toast(e.message);
+      });
+    send(on);
+  }
   function renderStudent() {
     setTop(S.view.student.name + ' ' + APP, null, '<button class="btn small" id="out">로그아웃</button>');
     $('out').onclick = logout;
@@ -453,17 +491,19 @@
     };
     $('pane').innerHTML = S.tab === 'report' ? reportHTML(S.view) : homeHTML(S.view, true);
     $('pane').classList.add('enter');
+    pageSwipe($('pane'), dir => {
+      const next = dir < 0 ? 'report' : 'home';
+      if (next !== S.tab) { S.tab = next; renderStudent(); window.scrollTo(0, 0); }
+    });
     // 학생 체크: 체크하면 취소줄, 풀면 취소줄 없어짐. 화면은 바로 바꾸고 저장은 뒤에서.
     $('pane').querySelectorAll('[data-self]').forEach(cb => {
       cb.onchange = () => {
         const on = cb.checked, label = cb.closest('label');
-        label.classList.toggle('done', on); cb.disabled = true;
+        label.classList.toggle('done', on);
+        (S.view.tasks || []).concat(S.view.currentTasks ? S.view.currentTasks.items : []).forEach(t => { if (t.id === cb.dataset.self) t.self = on; });
         const pill = $('pane').querySelector('.count-pill');
         if (pill) { const all = $('pane').querySelectorAll('[data-self]'); pill.textContent = [...all].filter(x => x.checked).length + '/' + all.length; }
-        api('checkMyTask', {id: cb.dataset.self, done: on})
-          .then(j => { S.view = j.view; })
-          .catch(e => { cb.checked = !on; label.classList.toggle('done', !on); if (!e.handled) toast(e.message); })
-          .finally(() => { cb.disabled = false; });
+        saveSelf(cb.dataset.self, on);
       };
     });
   }

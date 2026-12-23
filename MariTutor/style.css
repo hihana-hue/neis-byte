@@ -545,3 +545,36 @@ body.mc label.check input:active { transform: translateY(1px); }
 body.mc label.check input:checked { background: #5d9b3a; transform: translateY(1px);
   box-shadow: inset 2px 2px 0 #3d6b25, inset -2px -2px 0 #7cc33a; }
 @media (prefers-reduced-motion: reduce) { body.mc .list.tasks li, body.mc label.check input { transition: none; } }
+
+/* ===== 학생 화면 여백 통일 (작게) ===== */
+body.mc { --sp-panel: 12px; --sp-group: 22px; --sp-item: 6px; }
+body.mc .card, body.mc .hero { padding: 14px 16px 16px; }
+body.mc .hero { padding-top: 24px; gap: 12px; }
+body.mc .hero::before { height: 8px; border-bottom-width: 2px; }
+body.mc .hero-label { font-size: .82rem; }
+body.mc .hero-date { font-size: 1.75rem; margin: 2px 0 0; }
+body.mc .hero-when { font-size: .92rem; }
+body.mc .hero-book { margin-top: 10px; font-size: .88rem; }
+body.mc .hero-bar { height: 10px; margin-top: 6px; }
+body.mc .hero-rate { font-size: .8rem; margin-top: 4px; }
+body.mc .hero-cover .cover { width: 66px; height: 92px; }
+body.mc .card h2 { font-size: 1.05rem; margin: 0 0 8px; }
+body.mc .card-head { margin-bottom: 4px; }
+body.mc .card-head h2 { margin: 0; }
+body.mc .list.tasks li, body.mc .card.todo .list li { padding: 6px 10px; margin-bottom: 6px; min-height: 0; }
+body.mc .list.tasks li:last-child, body.mc .card.todo .list li:last-child { margin-bottom: 0; }
+body.mc label.check { gap: 10px; min-height: 0; font-size: .95rem; }
+body.mc label.check input { width: 20px; height: 20px; border-width: 2px; }
+body.mc label.check input::after { width: 5px; height: 9px; border-width: 0 2px 2px 0; }
+body.mc .card.todo .list li .grow { font-size: .95rem; }
+body.mc .lesson-date { margin-bottom: 6px; }
+
+/* 보고서 '○월에 한 것'·'최근 과제': 한 장에 한 수업, 여백 줄임 */
+body.mc .swipe-page .lesson { margin: 0; padding: 0; }
+body.mc .lesson .list li { padding: 6px 0; }
+body.mc .lesson .list li .memo { margin-top: 4px; padding: 6px 10px; }
+body.mc .swipe-dots { margin-top: 10px; }
+body.mc .card.note .list li { padding: 6px 0; }
+/* 넘기기 장이 많아도 화면 폭을 넘지 않게 */
+.grid > * { min-width: 0; }
+.swipe, .swipe-track { width: 100%; max-width: 100%; min-width: 0; }
