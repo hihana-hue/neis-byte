@@ -524,3 +524,24 @@ body.mc .list.tasks li .tag.부분::before { background: var(--h-half) center/co
 body.mc .list.tasks li .tag.미완료::before { background: var(--h-empty) center/contain no-repeat; }
 body.mc .att-dots { gap: 2px; flex-wrap: wrap; justify-content: flex-end; }
 body.mc .att-dots i, body.mc .att-dots i.full { width: 16px; height: 14px; }
+
+/* ===== 과제 패널 통일: HOME '이번 과제'와 보고서 '최근 과제'가 같은 회색 상자 ===== */
+body.mc .card.todo .list li { background: #8e8e8e; border: 2px solid #1e1e1e !important; margin-bottom: 8px; padding: 10px 12px;
+  box-shadow: inset 0 2px 0 #b4b4b4, inset 0 -3px 0 #5e5e5e; color: #fff; text-shadow: 1px 1px 0 #3f3f3f; }
+body.mc .card.todo .list li .grow { color: #fff; }
+body.mc .card.todo .list li .tag { color: #fff; }
+body.mc .card.todo .lesson-date { color: #3f3f3f; }
+body.mc .card.todo .lesson .list li + li { border-top: 2px solid #1e1e1e; }
+body.mc .card.todo .swipe-dots span { color: #555; }
+
+/* 체크하면 눌린 블록처럼: 칸이 살짝 내려가고 빛 방향이 뒤집힘 */
+body.mc .list.tasks li { transition: transform .08s, background .08s, box-shadow .08s; }
+body.mc .list.tasks li:has(input:checked) { background: #6f6f6f; transform: translateY(2px);
+  box-shadow: inset 0 3px 0 #4a4a4a, inset 0 -1px 0 #8e8e8e; }
+body.mc .list.tasks li:active { transform: translateY(2px); }
+body.mc label.check input { width: 26px; height: 26px; background: #c6c6c6; border: 2px solid #1e1e1e;
+  box-shadow: inset 2px 2px 0 #fff, inset -2px -2px 0 #7a7a7a; transition: transform .08s; }
+body.mc label.check input:active { transform: translateY(1px); }
+body.mc label.check input:checked { background: #5d9b3a; transform: translateY(1px);
+  box-shadow: inset 2px 2px 0 #3d6b25, inset -2px -2px 0 #7cc33a; }
+@media (prefers-reduced-motion: reduce) { body.mc .list.tasks li, body.mc label.check input { transition: none; } }

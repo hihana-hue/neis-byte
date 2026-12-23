@@ -318,7 +318,7 @@
       <section class="card span2"><h2>목차별 진도</h2>${units}
         <div class="ulegend small muted"><span><i class="done"></i>완료</span><span><i class="doing"></i>진행 중</span><span><i class="todo"></i>시작 전</span></div></section>
       <section class="card span2"><h2>${m}월에 한 것</h2>${monthHTML}</section>
-      <section class="card span2"><h2>최근 과제</h2>${tasksHTML}</section>
+      <section class="card span2 todo"><h2>최근 과제</h2>${tasksHTML}</section>
       ${gradesHTML(v)}</div>`;
   }
 
