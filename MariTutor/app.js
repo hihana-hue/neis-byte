@@ -3,6 +3,7 @@
   'use strict';
   const API = window.TUTOR_API_URL || '';
   const APP = '학습일지';
+  const PIN_LEN = 6;
   const SKIN = window.TUTOR_SKIN === 'default' ? 'default' : 'minecraft';
   const KEY = {token: 'mt_token', me: 'mt_me', passkey: 'mt_passkey'};
   const $ = id => document.getElementById(id);
@@ -103,49 +104,40 @@
     setTop(APP);
     let pin = '';
     main.innerHTML = `<div class="login">
-      <h2>핀번호를 눌러 주세요</h2><p class="muted small" style="margin:0">숫자 4자리 이상</p>
+      <h2>핀번호를 눌러 주세요</h2><p class="muted small" style="margin:0">숫자 6자리</p>
       <div class="dots" id="dots"></div>
       <div class="pad-grid" id="pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button class="btn" data-n="${n}">${n}</button>`).join('')}
         <button class="btn ghost" data-n="del" aria-label="지우기">⌫</button><button class="btn" data-n="0">0</button>
         <button class="btn primary" data-n="ok">확인</button></div>
       <p class="err" id="err">${esc(error || '')}</p>
       <p class="muted small">한 번 로그인하면 이 기기에서는 로그아웃할 때까지 바로 열립니다.</p></div>`;
-    const dots = () => { $('dots').innerHTML = Array.from({length: Math.max(4, pin.length)}, (_, i) => `<i class="${i < pin.length ? 'full' : ''}"></i>`).join(''); };
+    const dots = () => { $('dots').innerHTML = Array.from({length: PIN_LEN}, (_, i) => `<i class="${i < pin.length ? 'full' : ''}"></i>`).join(''); };
     dots();
     const submit = btn => run(btn, async () => {
-      if (pin.length < 4) { $('err').textContent = '4자리 이상 눌러 주세요.'; return; }
+      if (pin.length !== PIN_LEN) { $('err').textContent = PIN_LEN + '자리를 눌러 주세요.'; return; }
       $('err').textContent = '';
       try {
         const j = await api('login', {pin: pin});
         S.token = j.token; S.me = j.me; save(KEY.token, j.token); save(KEY.me, JSON.stringify(j.me));
-        try { localStorage.setItem('mt_pinlen', String(Math.max(known, pin.length))); } catch (_) {}
         await start();
       } catch (e) {
-        if (autoTried) { known = 0; try { localStorage.removeItem('mt_pinlen'); } catch (_) {} }
-        autoTried = false; pin = ''; dots(); $('err').textContent = e.message;
+        pin = ''; dots(); $('err').textContent = e.message;
       }
     });
-    // 이 기기에서 로그인한 핀 중 가장 긴 자리수를 기억해 두고, 그만큼 누르면 확인 없이 바로 들어갑니다.
-    // 짧은 핀(다른 사람)은 확인을 누릅니다. 한 기기를 선생님·학생이 같이 써도 중간에 잘못 보내지 않게 하려는 것.
-    // 자동으로 보낸 것이 틀리면 그 자리수 기억을 지워서, 틀린 시도가 반복되지 않게 합니다.
-    let known = 0;
-    try { known = Number(localStorage.getItem('mt_pinlen')) || 0; } catch (_) {}
-    let autoTried = false;
-    const auto = () => {
-      if (known >= 4 && pin.length === known) { autoTried = true; submit($('pad').querySelector('[data-n=ok]')); }
-    };
+    // 핀은 모두 6자리. 6자리를 다 누르면 확인 없이 바로 들어갑니다.
+    const auto = () => { if (pin.length === PIN_LEN) submit($('pad').querySelector('[data-n=ok]')); };
     $('pad').onclick = e => {
       const b = e.target.closest('button'); if (!b) return;
       const n = b.dataset.n;
       if (n === 'del') pin = pin.slice(0, -1);
       else if (n === 'ok') return submit(b);
-      else if (pin.length < 12) pin += n;
+      else if (pin.length < PIN_LEN) pin += n;
       dots(); if (n !== 'del') auto();
     };
     document.onkeydown = e => {
       if (!$('pad')) { document.onkeydown = null; return; }
       if (/^\d$|^Enter$|^Backspace$/.test(e.key)) e.preventDefault(); // 눌린 버튼이 한 번 더 눌리지 않게
-      if (/^\d$/.test(e.key) && pin.length < 12) { pin += e.key; dots(); auto(); }
+      if (/^\d$/.test(e.key) && pin.length < PIN_LEN) { pin += e.key; dots(); auto(); }
       else if (e.key === 'Backspace') { pin = pin.slice(0, -1); dots(); }
       else if (e.key === 'Enter') submit($('pad').querySelector('[data-n=ok]'));
     };

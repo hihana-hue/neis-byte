@@ -60,7 +60,7 @@ const ACTIONS_ = {
 
 function login_(req) {
   const pin = String(req.pin || '').trim();
-  if (!/^\d{4,12}$/.test(pin)) throw new Error('핀번호는 숫자 4~12자리입니다.');
+  if (!/^\d{6}$/.test(pin)) throw new Error('핀번호는 숫자 6자리입니다.');
   const cache = CacheService.getScriptCache();
   const fails = Number(cache.get('loginFails') || 0);
   if (fails >= FAIL_LIMIT_) throw new Error('잘못 입력한 횟수가 많습니다. 10분 뒤에 다시 시도하세요.');

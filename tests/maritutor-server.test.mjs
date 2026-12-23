@@ -28,7 +28,7 @@ function makeSheet(rows) {
 }
 
 const sheets = {
-  '계정': makeSheet([['핀번호', '이름', '역할', '학생ID', '사용'], ['987654', '선생님', '선생님', '', true], ['1234', '테스트학생', '학생', 'S01', true], ['', '', '', '', false]]),
+  '계정': makeSheet([['핀번호', '이름', '역할', '학생ID', '사용'], ['987654', '선생님', '선생님', '', true], ['123456', '테스트학생', '학생', 'S01', true], ['', '', '', '', false]]),
   '학생': makeSheet([['학생ID', '이름', '학년', '학교', '메모', '회차시작일', '성적입력일', '성적입력요청'], ['S01', '테스트학생', '고3', '', '', '', '', false]]),
   '과목': makeSheet([['과목ID', '과목명', '성적과목'], ['SUB1', '확률과 통계', '수학'], ['SUB4', '과학', '과학']]),
   '성적': makeSheet([['성적ID', '입력일', '학생ID', '구분', '시험명', '과목', '등급', '원점수']]),
@@ -67,9 +67,10 @@ vm.runInContext(source, context, {filename: 'Code.gs'});
 const call = body => JSON.parse(context.doPost({postData: {contents: JSON.stringify(body)}}).text);
 
 // 로그인
-assert.equal(call({action: 'login', pin: '0000'}).ok, false);
+assert.equal(call({action: 'login', pin: '000000'}).ok, false);
+assert.match(call({action: 'login', pin: '1234'}).error, /6자리/);
 assert.equal(call({action: 'home', token: 'nope'}).relogin, true);
-const student = call({action: 'login', pin: '1234'});
+const student = call({action: 'login', pin: '123456'});
 assert.equal(student.ok, true);
 assert.equal(student.me.role, 'student');
 const teacher = call({action: 'login', pin: '987654'}).token;
@@ -182,7 +183,7 @@ sheets['계정'].data[2][0] = '5555';
 assert.equal(call({action: 'home', token: student.token}).relogin, true);
 
 // 핀을 여러 번 틀리면 잠시 차단
-for (let i = 0; i < 8; i++) call({action: 'login', pin: '1111'});
+for (let i = 0; i < 8; i++) call({action: 'login', pin: '111111'});
 assert.match(call({action: 'login', pin: '987654'}).error, /10분/);
 
 console.log('maritutor server ok');
