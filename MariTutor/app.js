@@ -221,7 +221,7 @@
   function taskListHTML(items) {
     return `<ul class="list">${items.map(t => `<li class="row"><span class="grow">${esc(t.text)}</span>${stateTag(t.state)}</li>`).join('')}</ul>`;
   }
-  function lessonHTML(items) {
+  function lessonHTML(items, brief) {
     const seen = {};
     items = items.reduce((out, i) => {
       const k = (i.book || '') + '|' + i.code;
@@ -230,6 +230,7 @@
       if (i.memo && (m.memo || '').indexOf(i.memo) < 0) m.memo = m.memo ? m.memo + ' · ' + i.memo : i.memo;
       return out;
     }, []);
+    if (brief) return `<ul class="list brief">${items.map(i => `<li><b>${esc(i.code)}</b> ${esc(i.name)}${i.done ? ' <span class="tag done">완료</span>' : ''}${i.memo ? `<span class="bm"> · ${esc(i.memo)}</span>` : ''}</li>`).join('')}</ul>`;
     return `<ul class="list">${items.map(i => `<li><b>${esc(i.code)}</b> ${esc(i.name)} ${i.done ? '<span class="tag done">단원 완료</span>' : ''}
       ${i.memo ? `<div class="memo">${esc(i.memo)}</div>` : ''}</li>`).join('')}</ul>`;
   }
@@ -264,7 +265,7 @@
       : '<div class="muted">과제가 없습니다.</div>';
     const lp = v.lastProgress;
     const last = lp.items.length
-      ? `<div class="muted small">${md(lp.date)}</div>${lessonHTML(lp.items)}`
+      ? `<div class="muted small">${md(lp.date)}</div>${lessonHTML(lp.items, true)}`
       : '<div class="muted">아직 기록이 없습니다.</div>';
     return `<div class="today">${longDate(v.today)}</div>
       ${hero}
@@ -288,13 +289,20 @@
     t.parentNode.querySelectorAll('.swipe-dots i').forEach((d, k) => d.classList.toggle('on', k === i));
   }, true);
 
+  // 학생 화면 출석: 3×3 칸, 가운데는 돌 블록, 출석하면 금괴가 아래 줄부터 채워짐 (8회 과정일 때)
+  function craftHTML(n, size) {
+    if (size !== 8) return '';
+    const order = [6, 7, 8, 3, 5, 0, 1, 2];   // 칸 번호(0~8): 아래 줄 → 가운데 줄 → 위 줄
+    const cells = Array.from({length: 9}, (_, i) => i === 4 ? 'core' : (order.indexOf(i) < n ? 'gold' : ''));
+    return `<div class="craft" role="img" aria-label="출석 ${n}/8">${cells.map(c => `<i class="${c}"></i>`).join('')}</div>`;
+  }
   function reportHTML(v) {
     if (!v.attendance || !v.history) return '<p class="err">서버를 새 버전으로 다시 배포해야 보고서가 보입니다.</p>';
     const a = v.attendance;
     const dots = Array.from({length: a.size}, (_, i) => `<i class="${i < a.pos ? 'full' : ''}"></i>`).join('');
     const attend = a.count
       ? `<div class="att"><div><div class="big">${a.pos}/${a.size}회</div><div class="muted small">${a.round}번째 ${a.size}회 과정 · 누적 ${a.count}회</div></div>
-          <div class="att-dots" aria-hidden="true">${dots}</div></div>
+          <div class="att-dots" aria-hidden="true">${dots}</div>${craftHTML(a.pos, a.size)}</div>
           <div class="chips">${a.cycleDates.map((d, i) => `<span class="chip">${i + 1}회 ${md(d)}</span>`).join('')}</div>`
       : '<div class="muted">아직 출석 기록이 없습니다.</div>';
     const units = v.books.map(b => {
