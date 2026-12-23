@@ -1,5 +1,5 @@
 /*
- * 최산T와 열공노트 서버 (Google Apps Script)
+ * 학습일지 서버 (Google Apps Script)
  * 시트 MariTutor_DB의 [확장 프로그램 → Apps Script]에 붙여 웹앱으로 배포합니다.
  * 핀번호·학생 정보는 시트에만 있고, 이 파일에는 들어 있지 않습니다.
  * 함수 이름 끝의 _ 는 브라우저에서 직접 부를 수 없는 내부 함수라는 뜻입니다.
@@ -17,7 +17,7 @@ const GRADE_KINDS_ = {
 const SCHOOL_YEARS_ = ['고1', '고2', '고3'];
 
 function doGet() {
-  return ContentService.createTextOutput('최산T와 열공노트 서버입니다.');
+  return ContentService.createTextOutput('학습일지 서버입니다.');
 }
 
 function doPost(e) {

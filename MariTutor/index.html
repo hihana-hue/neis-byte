@@ -6,8 +6,8 @@
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#076973">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="열공노트">
-<title>열공노트</title>
+<meta name="apple-mobile-web-app-title" content="학습일지">
+<title>학습일지</title>
 <link rel="icon" type="image/svg+xml" href="./icon.svg">
 <link rel="apple-touch-icon" href="./icon.svg">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
@@ -17,7 +17,7 @@
 <div class="app" id="app">
   <header class="top">
     <button class="icon-btn" id="back" hidden aria-label="뒤로">←</button>
-    <h1 id="title">열공노트</h1>
+    <h1 id="title">학습일지</h1>
     <div class="top-right" id="topRight"></div>
   </header>
   <main id="main"><p class="muted center pad">불러오는 중…</p></main>
@@ -25,13 +25,8 @@
 <div class="toast" id="toast" role="status" hidden></div>
 <div id="splash" aria-hidden="true">
   <div class="sp-box">
-    <svg class="sp-icon" viewBox="0 0 64 64">
-      <path class="sp-page" d="M16 12h24l10 10v30H16z"/>
-      <path class="sp-fold" d="M40 12v10h10"/>
-      <path class="sp-line l1" d="M23 31h20"/>
-      <path class="sp-line l2" d="M23 39h13"/>
-    </svg>
-    <div class="sp-name">열공노트</div>
+    <img class="sp-icon" src="./book-quill.svg" alt="" width="120" height="120">
+    <div class="sp-name">학습일지</div>
     <div class="sp-dots"><i></i><i></i><i></i></div>
   </div>
   <div class="sp-foot">MARI EDU LAB</div>
@@ -40,11 +35,8 @@
 #splash{position:fixed;inset:0;z-index:100;background:#076973;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;transition:opacity .3s ease,visibility .3s}
 #splash.out{opacity:0;visibility:hidden}
 #splash .sp-box{display:flex;flex-direction:column;align-items:center;margin-top:-6vh}
-#splash .sp-icon{width:128px;height:128px}
-#splash .sp-page{fill:#fff}
-#splash .sp-fold{fill:#cfe0f0}
-#splash .sp-line{fill:none;stroke:#076973;stroke-width:4;stroke-linecap:round}
-#splash .sp-name{margin-top:6px;font:800 30px/1.1 "Pretendard Variable",Pretendard,-apple-system,"Apple SD Gothic Neo",sans-serif;letter-spacing:-.03em}
+#splash .sp-icon{width:120px;height:120px;image-rendering:pixelated}
+#splash .sp-name{margin-top:18px;font:800 30px/1.1 "Pretendard Variable",Pretendard,-apple-system,"Apple SD Gothic Neo",sans-serif;letter-spacing:-.03em}
 #splash .sp-dots{display:flex;gap:10px;margin-top:24px}
 #splash .sp-dots i{width:9px;height:9px;border-radius:50%;background:#fff;opacity:.25;animation:spDot 1.2s infinite}
 #splash .sp-dots i:nth-child(2){animation-delay:.3s}#splash .sp-dots i:nth-child(3){animation-delay:.6s}

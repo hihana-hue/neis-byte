@@ -9,7 +9,7 @@
 | `/edu/economy-word/` | `edu/economy-word/index.html` | 수능 경제 어휘 |
 | `/edu/exam-prep/hanmun/` | `edu/exam-prep/hanmun/index.html` | 한문시험준비 |
 | `/edu/interview/gyodae/` | `edu/interview/gyodae/index.html` | 교대 면접 연습 |
-| `/MariTutor/` | `MariTutor/index.html` | 최산T와 열공노트 (과외 기록, 별도 시트·서버) |
+| `/MariTutor/` | `MariTutor/index.html` | 학습일지 (과외 기록, 별도 시트·서버) |
 
 ## 의존성
 `edu/gogeon-word/config.js`는 경제 어휘와 한문시험준비 등에서도 참조하는 공통 설정 파일입니다. 앱의 개별 `ui.js`, `app.html`과 데이터 파일을 유지해야 합니다.

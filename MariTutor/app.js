@@ -1,8 +1,8 @@
-/* 열공노트 화면. 데이터는 Apps Script 서버(config.js의 주소)에서 받습니다. */
+/* 학습일지 화면. 데이터는 Apps Script 서버(config.js의 주소)에서 받습니다. */
 (() => {
   'use strict';
   const API = window.TUTOR_API_URL || '';
-  const APP = '열공노트';
+  const APP = '학습일지';
   const KEY = {token: 'mt_token', me: 'mt_me', passkey: 'mt_passkey'};
   const $ = id => document.getElementById(id);
   const main = $('main');
@@ -250,11 +250,11 @@
       : `<li class="row"><span class="grow">${esc(t.text)}</span>${t.self ? '<span class="tag self">학생 체크</span>' : ''}${stateTag(t.state)}</li>`;
     const doneN = ct.items.filter(t => t.self).length;
     const tasks = ct.items.length
-      ? `<div class="muted small">${md(ct.date)}에 낸 과제${mine ? ' · 끝낸 건 체크!' : ''}</div><ul class="list tasks">${ct.items.map(item).join('')}</ul>`
+      ? `<div class="muted small">${md(ct.date)}</div><ul class="list tasks">${ct.items.map(item).join('')}</ul>`
       : '<div class="muted">과제가 없습니다.</div>';
     const lp = v.lastProgress;
     const last = lp.items.length
-      ? `<div class="muted small">${md(lp.date)} 수업</div>${lessonHTML(lp.items)}`
+      ? `<div class="muted small">${md(lp.date)}</div>${lessonHTML(lp.items)}`
       : '<div class="muted">아직 기록이 없습니다.</div>';
     return `<div class="today">${longDate(v.today)}</div>
       ${hero}
@@ -269,7 +269,7 @@
     for (let i = 0; i < items.length; i += 2) pages.push(items.slice(i, i + 2).join(''));
     if (pages.length < 2) return pages.join('');
     return `<div class="swipe"><div class="swipe-track">${pages.map(p => `<div class="swipe-page">${p}</div>`).join('')}</div>
-      <div class="swipe-dots">${pages.map((_, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}<span>옆으로 넘기면 이전 수업</span></div></div>`;
+      <div class="swipe-dots">${pages.map((_, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}<span>← 밀어서 이전</span></div></div>`;
   }
   document.addEventListener('scroll', e => {
     const t = e.target;
@@ -300,13 +300,13 @@
     const month = v.today.slice(0, 7);
     const monthLessons = v.history.filter(h => h.date.slice(0, 7) === month && h.progress.length);
     const monthHTML = monthLessons.length
-      ? swipeHTML(monthLessons.map(h => `<div class="lesson"><div class="lesson-date">${md(h.date)} <span>수업</span></div>${lessonHTML(h.progress)}</div>`))
+      ? swipeHTML(monthLessons.map(h => `<div class="lesson"><div class="lesson-date">${md(h.date)}</div>${lessonHTML(h.progress)}</div>`))
       : '<div class="muted">이번 달 기록이 없습니다.</div>';
     const groups = {};
     v.tasks.forEach(t => { (groups[t.date] = groups[t.date] || []).push(t); });
     const recent = Object.keys(groups).sort().reverse().slice(0, 8);
     const tasksHTML = recent.length
-      ? swipeHTML(recent.map(d => `<div class="lesson"><div class="lesson-date">${md(d)} <span>낸 과제</span></div>${taskListHTML(groups[d])}</div>`))
+      ? swipeHTML(recent.map(d => `<div class="lesson"><div class="lesson-date">${md(d)}</div>${taskListHTML(groups[d])}</div>`))
       : '<div class="muted">과제가 없습니다.</div>';
     const rate = v.taskRate ? donutHTML(v.taskRate) : '<div class="muted">아직 검사한 과제가 없습니다.</div>';
     const m = parts(v.today)[1];
@@ -539,7 +539,7 @@
     const row = t => {
       const cur = S.checks[t.id] || t.state;
       return `<div class="task" data-id="${esc(t.id)}" data-orig="${esc(t.state)}"><div><div>${esc(t.text)}</div>
-        <div class="muted small">${md(t.date)}에 낸 과제${t.checked ? ' · ' + md(t.checked) + ' 검사' : ''}${t.self ? ' · <span class="tag self">학생 체크함</span>' : ''}</div></div>
+        <div class="muted small">${md(t.date)}${t.checked ? ' · ' + md(t.checked) + ' 검사' : ''}${t.self ? ' · <span class="tag self">학생 체크함</span>' : ''}</div></div>
         <div class="row">${['미검사', '완료', '부분', '미완료'].map(s => `<button class="btn small s-${s} ${cur === s ? 'on' : ''}" data-s="${s}">${stateLabel(s)}</button>`).join('')}</div></div>`;
     };
     const changed = Object.keys(S.checks).length;
@@ -641,7 +641,7 @@
     const v = S.view;
     const byDate = {};
     v.tasks.slice().reverse().forEach(t => { (byDate[t.date] = byDate[t.date] || []).push(t); });
-    const list = Object.keys(byDate).map(d => `<div class="chapter">${md(d)}에 낸 과제</div>` + byDate[d].map(t => S.edit === t.id
+    const list = Object.keys(byDate).map(d => `<div class="chapter">${md(d)}</div>` + byDate[d].map(t => S.edit === t.id
       ? `<div class="task edit-task" data-task="${esc(t.id)}"><div class="row grow"><input type="date" class="text date" data-tdate value="${esc(t.date)}">
           <input class="text grow" data-ttext value="${esc(t.text)}" maxlength="300"></div>
           <div class="row"><button class="btn small primary" data-tsave>저장</button><button class="btn small ghost" data-tdel>삭제</button>
