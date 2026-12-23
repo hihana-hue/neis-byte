@@ -24,6 +24,11 @@
   --bad: var(--g1); --bad-soft: var(--g2);
   --c-ok: var(--em1); --c-part: var(--em2); --c-bad: #aeaeb2; --c-wait: #d1d1d6;
   --radius: 18px;
+  /* 간격 규칙: 묶음 안은 좁게, 묶음 사이는 넓게 */
+  --sp-in: 4px;      /* 1. 한 항목 안 (날짜 제목과 첫 항목, 제목과 설명) */
+  --sp-item: 12px;   /* 2. 같은 묶음 안 항목끼리 (얇은 선) */
+  --sp-group: 40px;  /* 3. 같은 패널 안 묶음끼리 (날짜별): 선 없이 넓은 여백 + 굵은 날짜 */
+  --sp-panel: 16px;  /* 4. 패널(카드)끼리: 카드 바탕으로 나뉨 + 카드 안 여백 22 */
   --gap: 6px;
   font-size: 15px;
 }
@@ -422,3 +427,18 @@ label.check input:checked { background: var(--em1); }
 .swipe-dots i.on { width: 16px; border-radius: 3px; background: var(--em1); }
 .swipe-dots span { margin-left: auto; font-size: .78rem; color: var(--sub); }
 @media (prefers-reduced-motion: reduce) { .swipe-dots i { transition: none; } }
+
+/* ===== 간격 규칙 적용 ===== */
+.grid { gap: var(--sp-panel); }
+.card.todo, .card.note { margin-top: var(--sp-panel); }
+.card { padding: 22px; }
+.card h2 { margin-bottom: 14px; }
+.lesson + .lesson { margin-top: var(--sp-group); padding-top: 0; border-top: 0; }
+.lesson-date { font-size: .98rem; font-weight: 700; color: var(--ink); margin-bottom: var(--sp-in); letter-spacing: -.01em; }
+.lesson-date span { font-weight: 500; color: var(--sub); font-size: .85rem; margin-left: 2px; }
+.lesson .list li { padding: var(--sp-item) 0; border-top: 1px solid var(--line); }
+.lesson .list li:first-child { border-top: 0; padding-top: 8px; }
+.lesson .list li:last-child { padding-bottom: 0; }
+.lesson .memo { margin-top: var(--sp-in); }
+.swipe-page .lesson:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+.swipe-dots { margin-top: var(--sp-group); }

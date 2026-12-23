@@ -300,13 +300,13 @@
     const month = v.today.slice(0, 7);
     const monthLessons = v.history.filter(h => h.date.slice(0, 7) === month && h.progress.length);
     const monthHTML = monthLessons.length
-      ? swipeHTML(monthLessons.map(h => `<div class="lesson"><div class="lesson-date">${md(h.date)}</div>${lessonHTML(h.progress)}</div>`))
+      ? swipeHTML(monthLessons.map(h => `<div class="lesson"><div class="lesson-date">${md(h.date)} <span>수업</span></div>${lessonHTML(h.progress)}</div>`))
       : '<div class="muted">이번 달 기록이 없습니다.</div>';
     const groups = {};
     v.tasks.forEach(t => { (groups[t.date] = groups[t.date] || []).push(t); });
     const recent = Object.keys(groups).sort().reverse().slice(0, 8);
     const tasksHTML = recent.length
-      ? swipeHTML(recent.map(d => `<div class="lesson"><div class="lesson-date">${md(d)}에 낸 과제</div>${taskListHTML(groups[d])}</div>`))
+      ? swipeHTML(recent.map(d => `<div class="lesson"><div class="lesson-date">${md(d)} <span>낸 과제</span></div>${taskListHTML(groups[d])}</div>`))
       : '<div class="muted">과제가 없습니다.</div>';
     const rate = v.taskRate ? donutHTML(v.taskRate) : '<div class="muted">아직 검사한 과제가 없습니다.</div>';
     const m = parts(v.today)[1];
