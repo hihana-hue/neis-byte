@@ -221,17 +221,20 @@
   function taskListHTML(items) {
     return `<ul class="list">${items.map(t => `<li class="row"><span class="grow">${esc(t.text)}</span>${stateTag(t.state)}</li>`).join('')}</ul>`;
   }
+  // 진행도: 고기 다리 5개 = 100%
+  const lvOf = i => (i.level != null && i.level !== '' ? Number(i.level) : (i.done ? 5 : 0));
+  const meatHTML = n => `<span class="meat" role="img" aria-label="진행 ${n * 20}%">${[1, 2, 3, 4, 5].map(k => `<i class="${k <= n ? 'on' : ''}"></i>`).join('')}</span>`;
   function lessonHTML(items, brief) {
     const seen = {};
     items = items.reduce((out, i) => {
       const k = (i.book || '') + '|' + i.code;
       if (!seen[k]) { seen[k] = Object.assign({}, i); out.push(seen[k]); return out; }
-      const m = seen[k]; m.done = m.done || i.done;
+      const m = seen[k]; m.done = m.done || i.done; m.level = Math.max(lvOf(m), lvOf(i));
       if (i.memo && (m.memo || '').indexOf(i.memo) < 0) m.memo = m.memo ? m.memo + ' · ' + i.memo : i.memo;
       return out;
     }, []);
-    if (brief) return `<ul class="list brief">${items.map(i => `<li><b>${esc(i.code)}</b> ${esc(i.name)}${i.done ? ' <span class="tag done">완료</span>' : ''}${i.memo ? `<span class="bm"> · ${esc(i.memo)}</span>` : ''}</li>`).join('')}</ul>`;
-    return `<ul class="list">${items.map(i => `<li><b>${esc(i.code)}</b> ${esc(i.name)} ${i.done ? '<span class="tag done">단원 완료</span>' : ''}
+    if (brief) return `<ul class="list brief">${items.map(i => `<li><b>${esc(i.code)}</b> ${esc(i.name)}${lvOf(i) ? meatHTML(lvOf(i)) : ''}${i.memo ? `<span class="bm"> · ${esc(i.memo)}</span>` : ''}</li>`).join('')}</ul>`;
+    return `<ul class="list">${items.map(i => `<li><b>${esc(i.code)}</b> ${esc(i.name)}${lvOf(i) ? meatHTML(lvOf(i)) : ''}
       ${i.memo ? `<div class="memo">${esc(i.memo)}</div>` : ''}</li>`).join('')}</ul>`;
   }
 
@@ -273,7 +276,7 @@
       <section class="card note"><h2>지난 수업내용</h2>${last}</section>`;
   }
 
-  // 학습 보고서: 출석(8회) → 숙제 완료율 → 목차별 진도 → 이번 달에 한 것 → 최근 4회 과제
+  // 학습 보고서: 출석(8회) → 목차별 진도 → 이번 달에 한 것 → 숙제 완료율 → 최근 과제 → 성적
   // 수업 2회씩 한 장, 옆으로 넘기기 (최신이 첫 장)
   function swipeHTML(items) {
     const pages = [];
@@ -332,11 +335,11 @@
     const rate = v.taskRate ? donutHTML(v.taskRate) : '<div class="muted">아직 검사한 과제가 없습니다.</div>';
     const m = parts(v.today)[1];
     return `<div class="grid two">
-      <section class="card"><h2>출석</h2>${attend}</section>
-      <section class="card"><h2>숙제 완료율</h2>${rate}</section>
+      <section class="card span2"><h2>출석</h2>${attend}</section>
       <section class="card span2"><h2>목차별 진도</h2>${units}
         <div class="ulegend small muted"><span><i class="done"></i>완료</span><span><i class="doing"></i>진행 중</span><span><i class="todo"></i>시작 전</span></div></section>
       <section class="card span2"><h2>${m}월에 한 것</h2>${monthHTML}</section>
+      <section class="card span2"><h2>숙제 완료율</h2>${rate}</section>
       <section class="card span2 todo"><h2>최근 과제</h2>${tasksHTML}</section>
       ${gradesHTML(v)}</div>`;
   }
@@ -619,6 +622,15 @@
   }
 
   // ② 진도 기록
+  const lvPick = (n, attr) => `<span class="lvpick" ${attr}>${[1, 2, 3, 4, 5].map(k => `<button type="button" class="${k <= n ? 'on' : ''}" data-lv="${k}" title="${k * 20}%"><i></i></button>`).join('')}<span>${n ? n * 20 + '%' + (n === 5 ? ' 단원 완료' : '') : '얼마나 했나요'}</span></span>`;
+  function bindLv(box, get, set) {
+    box.querySelectorAll('[data-lv]').forEach(b => { b.onclick = () => {
+      const k = Number(b.dataset.lv), n = get() === k ? k - 1 : k;   // 같은 칸을 다시 누르면 하나 줄임
+      set(n);
+      box.querySelectorAll('[data-lv]').forEach(x => x.classList.toggle('on', Number(x.dataset.lv) <= n));
+      box.querySelector('span:last-child').textContent = n ? n * 20 + '%' + (n === 5 ? ' 단원 완료' : '') : '얼마나 했나요';
+    }; });
+  }
   function paneProgress() {
     const v = S.view;
     if (!v.books.length) { pane().innerHTML = '<p class="muted">수강책이 없습니다.</p>'; return; }
@@ -631,19 +643,19 @@
       const logs = u.logs.map(l => S.edit === l.id
         ? `<div class="edit" data-log="${esc(l.id)}"><input type="date" class="text date" data-edate value="${esc(l.date)}">
             <input class="text" data-ememo value="${esc(l.memo)}" placeholder="메모 (선택)" maxlength="200">
-            <button class="btn small ${l.done ? 'on' : ''}" data-edone>단원 완료</button>
+            ${lvPick(lvOf(l), 'data-elv')}
             <button class="btn small primary" data-esave>저장</button><button class="btn small ghost" data-edel>삭제</button>
             <button class="btn small ghost" data-ecancel>취소</button></div>`
-        : `<button class="log" data-open="${esc(l.id)}" title="눌러서 고치기"><span>${md(l.date)}</span>${l.memo ? '<span>' + esc(l.memo) + '</span>' : ''}${l.done ? '<span class="tag done">완료</span>' : ''}<span class="pen">✎</span></button>`).join('');
+        : `<button class="log" data-open="${esc(l.id)}" title="눌러서 고치기"><span>${md(l.date)}</span>${l.memo ? '<span>' + esc(l.memo) + '</span>' : ''}${lvOf(l) ? meatHTML(lvOf(l)) : ''}<span class="pen">✎</span></button>`).join('');
       return head + `<div class="unit" data-code="${esc(u.code)}">
         <button class="btn ${pick ? 'on' : ''}" data-pick>${esc(u.code)}. ${esc(u.name)}${u.done ? ' ✓' : ''}</button>
         <div class="side">${pick ? `<div class="edit"><input class="text" data-memo placeholder="한 것 메모 (선택)" value="${esc(pick.memo)}" maxlength="200">
-          <button class="btn small ${pick.done ? 'on' : ''}" data-done>단원 완료</button></div>` : ''}
+          ${lvPick(pick.level || 0, 'data-plv')}</div>` : ''}
           <div class="logs">${logs || (u.counts ? '' : '<span>진도율 제외</span>')}</div></div></div>`;
     }).join('');
     const picked = Object.keys(S.picks).filter(k => k.indexOf(book.id + '|') === 0);
-    pane().innerHTML = help('① 수업한 단원 버튼을 누르고 ② 필요하면 한 것을 메모하고 ③ 그 단원을 다 끝냈으면 <b>단원 완료</b>를 누른 뒤 ④ <b>진도 저장</b>. ' +
-        '진도율은 <b>단원 완료</b>한 단원 수로 계산합니다. 지난 기록(✎)을 누르면 날짜·메모·완료를 고치거나 지울 수 있습니다.') +
+    pane().innerHTML = help('① 수업한 단원 버튼을 누르고 ② 필요하면 한 것을 메모하고 ③ 그 단원을 얼마나 했는지 <b>고기 다리</b>로 고른 뒤 (5개 = 100%, 단원 완료) ④ <b>진도 저장</b>. ' +
+        '진도율은 고기 다리 5개(단원 완료)인 단원 수로 계산합니다. 지난 기록(✎)을 누르면 날짜·메모·완료를 고치거나 지울 수 있습니다.') +
       `${v.books.length > 1 ? `<div class="row" style="margin-bottom:8px">${v.books.map(b =>
         `<button class="btn small ${b.id === book.id ? 'on' : ''}" data-book="${esc(b.id)}">${esc(b.title)}</button>`).join('')}</div>` : ''}
       <section class="card"><h2>${esc(book.title)} · 진도율 ${pct(book.rate)}</h2>${units}</section>
@@ -654,25 +666,27 @@
     pane().querySelectorAll('.unit').forEach(row => {
       const key = book.id + '|' + row.dataset.code;
       row.querySelector('[data-pick]').onclick = () => {
-        if (S.picks[key]) delete S.picks[key]; else S.picks[key] = {memo: '', done: false};
+        if (S.picks[key]) delete S.picks[key]; else S.picks[key] = {memo: '', level: 0};
         paneProgress();
         const m = pane().querySelector(`.unit[data-code="${CSS.escape(row.dataset.code)}"] [data-memo]`);
         if (m && window.matchMedia('(min-width: 600px)').matches) m.focus();
       };
       const memo = row.querySelector('[data-memo]');
       if (memo) memo.oninput = () => { S.picks[key].memo = memo.value; };
-      const done = row.querySelector('[data-done]');
-      if (done) done.onclick = () => { S.picks[key].done = !S.picks[key].done; done.classList.toggle('on', S.picks[key].done); };
+      const plv = row.querySelector('[data-plv]');
+      if (plv) bindLv(plv, () => S.picks[key].level || 0, n => { S.picks[key].level = n; });
     });
     pane().querySelectorAll('[data-open]').forEach(b => { b.onclick = () => { S.edit = b.dataset.open; paneProgress(); }; });
     const ed = pane().querySelector('[data-log]');
     if (ed) {
       const id = ed.dataset.log;
-      ed.querySelector('[data-edone]').onclick = e => e.currentTarget.classList.toggle('on');
+      const elvBox = ed.querySelector('[data-elv]');
+      let elv = elvBox.querySelectorAll('.on').length;
+      bindLv(elvBox, () => elv, n => { elv = n; });
       ed.querySelector('[data-ecancel]').onclick = () => { S.edit = ''; paneProgress(); };
       ed.querySelector('[data-esave]').onclick = e => run(e.currentTarget, async () => {
         applyView(await api('updateProgress', {studentId: S.sid, id: id, date: ed.querySelector('[data-edate]').value,
-          memo: ed.querySelector('[data-ememo]').value, done: ed.querySelector('[data-edone]').classList.contains('on')}));
+          memo: ed.querySelector('[data-ememo]').value, level: elv, done: elv === 5}));
         toast('기록을 고쳤습니다.');
       });
       ed.querySelector('[data-edel]').onclick = e => run(e.currentTarget, async () => {
@@ -682,7 +696,7 @@
       });
     }
     $('saveProg').onclick = () => run($('saveProg'), async () => {
-      const entries = picked.map(k => ({code: k.split('|')[1], memo: S.picks[k].memo, done: S.picks[k].done}));
+      const entries = picked.map(k => ({code: k.split('|')[1], memo: S.picks[k].memo, level: S.picks[k].level || 0, done: S.picks[k].level === 5}));
       const j = await api('saveProgress', {studentId: S.sid, bookId: book.id, date: S.progDate, entries: entries});
       picked.forEach(k => delete S.picks[k]);
       toast(md(S.progDate) + ' 진도를 저장했습니다.'); applyView(j);

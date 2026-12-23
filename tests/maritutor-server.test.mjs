@@ -37,7 +37,7 @@ const sheets = {
   '책': makeSheet([['책ID', '과목ID', '과목명', '책이름', '비고', '진도율 목차 수', '표지'], ['B001', 'SUB1', '확률과 통계', '자이스토리', '', 2, 'B001.jpg']]),
   '목차': makeSheet([['책ID', '순번', '대단원', '항목코드', '항목명', '진도율 포함'], ['B001', 2, 'Ⅰ', 'B', '중복조합', true], ['B001', 1, 'Ⅰ', 'A', '여러 가지 순열', true], ['B001', 3, 'S', 'M1', '1회 모의고사', false], ['', '', '', '', '', false]]),
   '수강책': makeSheet([['학생ID', '책ID', '상태', '시작일'], ['S01', 'B001', '진행', '']]),
-  '진도기록': makeSheet([['기록ID', '날짜', '학생ID', '책ID', '항목코드', '메모', '단원끝']]),
+  '진도기록': makeSheet([['기록ID', '날짜', '학생ID', '책ID', '항목코드', '메모', '단원끝', '진행도']]),
   '과제': makeSheet([['과제ID', '낸 날짜', '학생ID', '과제 내용', '상태', '검사일', '메모', '학생체크']]),
 };
 
@@ -92,6 +92,20 @@ assert.equal(r.ok, true, r.error);
 assert.equal(r.view.books[0].rate, 0.5);
 assert.equal(r.view.lastProgress.items.length, 2);
 assert.equal(r.view.books[0].units[0].logs[0].memo, '유형 1~3');
+// 진행도: 단원 끝이면 5, 고기 다리 3개면 3, 5개를 고르면 단원 완료로 셈
+assert.equal(r.view.lastProgress.items[0].level, 5);
+assert.equal(r.view.lastProgress.items[1].level, 0);
+r = call({action: 'saveProgress', token: teacher, studentId: 'S01', bookId: 'B001', date: '2026-12-01', entries: [{code: 'M1', level: 3}]});
+assert.equal(r.ok, true, r.error);
+assert.equal(r.view.books[0].units.find(u => u.code === 'M1').logs[0].level, 3);
+assert.equal(r.view.books[0].units.find(u => u.code === 'M1').done, false);
+const cLog = r.view.books[0].units.find(u => u.code === 'M1').logs[0].id;
+r = call({action: 'updateProgress', token: teacher, studentId: 'S01', id: cLog, memo: '', level: 5});
+assert.equal(r.ok, true, r.error);
+assert.equal(r.view.books[0].units.find(u => u.code === 'M1').done, true);
+r = call({action: 'updateProgress', token: teacher, studentId: 'S01', id: cLog, memo: '', level: 0, done: false});
+assert.equal(r.view.books[0].units.find(u => u.code === 'M1').done, false);
+assert.equal(call({action: 'deleteProgress', token: teacher, studentId: 'S01', id: cLog}).ok, true);
 assert.equal(call({action: 'saveProgress', token: teacher, studentId: 'S01', bookId: 'B001', entries: [{code: 'Z'}]}).ok, false);
 
 // 과제 추가 → 검사 (부분 = 0.5)

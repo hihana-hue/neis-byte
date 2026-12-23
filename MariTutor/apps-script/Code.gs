@@ -168,6 +168,7 @@ function studentView_(db, sid) {
   const progress = db.progress.filter(p => str_(p['학생ID']) === sid).map(p => ({
     id: str_(p['기록ID']), date: date_(p['날짜']), bookId: str_(p['책ID']), code: str_(p['항목코드']),
     memo: str_(p['메모']), done: p['단원끝'] === true,
+    level: level_(p['진행도'], p['단원끝'] === true),
   }));
   const books = db.enroll.filter(e => str_(e['학생ID']) === sid).map(e => {
     const bookId = str_(e['책ID']);
@@ -207,7 +208,7 @@ function studentView_(db, sid) {
   const history = allLessons.slice().reverse().map(d => ({
     date: d,
     progress: progress.filter(p => p.date === d).map(p => ({
-      book: bookTitle(p.bookId), code: p.code, name: unitName(p.bookId, p.code), memo: p.memo, done: p.done,
+      book: bookTitle(p.bookId), code: p.code, name: unitName(p.bookId, p.code), memo: p.memo, done: p.done, level: p.level,
     })),
     tasks: tasks.filter(t => t.date === d),
   }));
@@ -232,7 +233,7 @@ function studentView_(db, sid) {
     lastProgress: {
       date: lastProgressDate,
       items: progress.filter(p => p.date === lastProgressDate).map(p => ({
-        id: p.id, book: bookTitle(p.bookId), code: p.code, name: unitName(p.bookId, p.code), memo: p.memo, done: p.done,
+        id: p.id, book: bookTitle(p.bookId), code: p.code, name: unitName(p.bookId, p.code), memo: p.memo, done: p.done, level: p.level,
       })),
     },
     currentTasks: {date: lastTaskDate, items: tasks.filter(t => t.date === lastTaskDate)},
@@ -262,7 +263,7 @@ function saveProgress_(req) {
       const code = String(en.code || '');
       if (codes.indexOf(code) < 0) throw new Error('목차를 찾을 수 없습니다: ' + code);
       return {'기록ID': stamp + '-' + i, '날짜': date, '학생ID': sid, '책ID': bookId, '항목코드': code,
-        '메모': clip_(en.memo, 200), '단원끝': en.done === true};
+        '메모': clip_(en.memo, 200), '단원끝': en.done === true || toLevel_(en.level) === 5, '진행도': toLevel_(en.level, en.done)};
     });
     appendRows_('진도기록', rows);
     return {view: studentView_(db_(), sid)};
@@ -289,7 +290,10 @@ function updateProgress_(req) {
   return withLock_(() => {
     const row = rows_('진도기록').find(r => str_(r['기록ID']) === String(req.id) && str_(r['학생ID']) === sid);
     if (!row) throw new Error('고칠 기록을 찾을 수 없습니다.');
-    setCells_('진도기록', row._row, Object.assign({'메모': clip_(req.memo, 200), '단원끝': req.done === true}, date ? {'날짜': date} : {}));
+    const lv = toLevel_(req.level, req.done);
+    const cells = {'메모': clip_(req.memo, 200), '단원끝': req.done === true || lv === 5};
+    if (headers_(sheet_('진도기록')).indexOf('진행도') >= 0) cells['진행도'] = lv;
+    setCells_('진도기록', row._row, Object.assign(cells, date ? {'날짜': date} : {}));
     return {view: studentView_(db_(), sid)};
   });
 }
@@ -584,6 +588,17 @@ function today_() {
   return Utilities.formatDate(new Date(), TZ_, 'yyyy-MM-dd');
 }
 
+// 진도 진행도: 0~5 (5 = 그 단원 끝). 칸이 비어 있으면 단원끝이면 5, 아니면 0.
+function level_(v, done) {
+  const n = Math.round(Number(v));
+  if (v !== '' && v !== null && v !== undefined && n >= 0 && n <= 5) return n;
+  return done ? 5 : 0;
+}
+function toLevel_(v, done) {
+  const n = Math.round(Number(v));
+  if (v !== '' && v !== null && v !== undefined && n >= 1 && n <= 5) return n;
+  return done === true ? 5 : '';
+}
 function str_(v) {
   return v === null || v === undefined ? '' : String(v).trim();
 }
