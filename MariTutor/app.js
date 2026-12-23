@@ -289,13 +289,21 @@
     for (let i = 0; i < items.length; i += 1) pages.push(items[i]);
     if (pages.length < 2) return pages.join('');
     return `<div class="swipe"><div class="swipe-track">${pages.map(p => `<div class="swipe-page">${p}</div>`).join('')}</div>
-      <div class="swipe-dots">${pages.map((_, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}<span>← 밀어서 이전</span></div></div>`;
+      <div class="swipe-dots"><button type="button" class="sw-arrow" data-sw="-1" aria-label="이전">‹</button>${pages.map((_, i) => `<button type="button" class="sw-dot ${i ? '' : 'on'}" data-go="${i}" aria-label="${i + 1}번째"><i></i></button>`).join('')}<button type="button" class="sw-arrow" data-sw="1" aria-label="다음">›</button></div></div>`;
   }
+  // PC: 점·화살표를 눌러 넘기기
+  document.addEventListener('click', e => {
+    const b = e.target.closest('.swipe-dots button'); if (!b) return;
+    const t = b.closest('.swipe').querySelector('.swipe-track');
+    const n = t.children.length, cur = Math.round(t.scrollLeft / t.clientWidth);
+    const i = b.dataset.go != null ? +b.dataset.go : Math.max(0, Math.min(n - 1, cur + (+b.dataset.sw)));
+    t.scrollTo({left: i * t.clientWidth, behavior: 'smooth'});
+  });
   document.addEventListener('scroll', e => {
     const t = e.target;
     if (!t.classList || !t.classList.contains('swipe-track')) return;
     const i = Math.round(t.scrollLeft / t.clientWidth);
-    t.parentNode.querySelectorAll('.swipe-dots i').forEach((d, k) => d.classList.toggle('on', k === i));
+    t.parentNode.querySelectorAll('.sw-dot').forEach((d, k) => d.classList.toggle('on', k === i));
   }, true);
 
   // 학생 화면 출석: 3×3 칸, 가운데는 돌 블록, 출석하면 금괴가 아래 줄부터 채워짐 (8회 과정일 때)

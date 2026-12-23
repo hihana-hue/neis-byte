@@ -697,3 +697,16 @@ label.check.att-check input:not(:checked)::after { opacity: 0; }
 .movebar { display: flex; justify-content: flex-end; margin-top: 8px; }
 .movecard { margin-top: var(--sp-panel); }
 .movecard input[type=time] { max-width: 130px; }
+/* 넘기기 점: PC에서도 누를 수 있게 버튼으로, 간격 넓게 */
+.swipe-dots { justify-content: center; gap: 4px; }
+.swipe-dots button { background: none; border: 0; padding: 0; margin: 0; cursor: pointer; font: inherit; color: inherit; }
+.swipe-dots .sw-dot { display: grid; place-items: center; width: 26px; height: 26px; }
+.swipe-dots .sw-dot i { display: block; width: 9px; height: 9px; border-radius: 50%; background: var(--g1); transition: background .2s, width .2s; }
+.swipe-dots .sw-dot.on i { width: 20px; border-radius: 4px; background: var(--em1); }
+.swipe-dots .sw-arrow { width: 30px; height: 26px; font-size: 1.3rem; line-height: 1; color: var(--sub); }
+.swipe-dots .sw-arrow:hover, .swipe-dots .sw-dot:hover i { opacity: .7; }
+.swipe-dots button:focus-visible { outline: 2px solid var(--em1); outline-offset: 1px; }
+body.mc .swipe-dots .sw-dot i { border-radius: 0; background: #8b8b8b; }
+body.mc .swipe-dots .sw-dot.on i { border-radius: 0; background: #5d9b3a; }
+body.mc .swipe-dots .sw-arrow { color: #3b2a1a; font-weight: 700; }
+@media (prefers-reduced-motion: reduce) { .swipe-dots .sw-dot i { transition: none; } }
