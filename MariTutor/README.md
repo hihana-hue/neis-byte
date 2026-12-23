@@ -73,6 +73,10 @@ node tests/maritutor-server.test.mjs
 
 묶음의 제목(날짜)은 굵게, 붙는 말(“낸 과제”, “수업”)은 회색으로 씁니다.
 
+## 화면 파일을 고친 뒤
+
+`index.html` 의 `style.css?v=…`, `config.js?v=…`, `app.js?v=…` 숫자를 새 값(예: 날짜시각)으로 바꿉니다. 바꾸지 않으면 휴대폰이 예전 파일을 최대 10분 넘게 계속 쓸 수 있습니다.
+
 ## 스킨 (화면 모양)
 
 `config.js` 의 `window.TUTOR_SKIN` 한 줄로 학생·선생님 화면 모양을 함께 바꿉니다.
