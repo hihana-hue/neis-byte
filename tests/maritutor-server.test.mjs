@@ -141,7 +141,7 @@ att = call({action: 'startCycle', token: teacher, studentId: 'S01', date: '2026-
 assert.equal(att.cycleStart, '2026-01-05');
 att = call({action: 'startCycle', token: teacher, studentId: 'S01', date: '2026-01-05', on: false}).view;
 assert.equal(att.cycleStart, '2026-01-12');
-assert.equal(context.attendance_(Array.from({length: 9}, (_, i) => 'd' + i), 8).pos, 1);
+assert.equal(context.attendance_(Array.from({length: 9}, (_, i) => 'd' + i), 8).pos, 9, '9/8: 새 회차를 체크하기 전까지 그대로');
 assert.equal(context.attendance_(Array.from({length: 9}, (_, i) => 'd' + i), 8).round, 2);
 assert.equal(context.attendance_(Array.from({length: 8}, (_, i) => 'd' + i), 8).pos, 8);
 

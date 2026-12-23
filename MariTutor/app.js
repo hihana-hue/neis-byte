@@ -277,7 +277,7 @@
     const ddText = dd === null ? '' : dd === 0 ? 'D-DAY' : 'D-' + dd;
     const hero = `<section class="hero">
       <div class="hero-main">
-        <div class="hero-label">${dd === 0 ? '오늘 수업' : '다음 수업'}</div>
+        <div class="hero-label">${ex.round ? `<b class="hero-round ${ex.over ? 'over' : ''}">${ex.round}</b> ` : ''}${dd === 0 ? '오늘 수업' : '다음 수업'}</div>
         ${v.next ? `<div class="hero-date-row"><div class="hero-date">${md(v.next.date)}</div>${ex.dateSide || ''}</div>
           <div class="hero-when">${esc(v.next.time)}${v.next.end ? '~' + esc(v.next.end) : ''} <span class="hero-dd">${ddText}</span></div>
           ${v.next.memo ? `<div class="hero-memo">${esc(v.next.memo)}</div>` : ''}`
@@ -672,7 +672,11 @@
         <input type="checkbox" id="attToday" ${present ? 'checked' : ''} ${canAtt ? '' : 'disabled'}><span>출첵</span></label>`;
     const todaySide = `<label class="check small-check cycle-chip"><input type="checkbox" id="newCycle" ${v.cycleStart === d ? 'checked' : ''}><span>오늘부터 새 회차</span></label>`;
     const heroBottom = nx ? `<button class="btn small move-btn" id="mvOpen">날짜변경</button>` : '';
-    pane().innerHTML = homeHTML(v, false, checkHTML(v), {dateSide: dateSide, todaySide: todaySide, heroBottom: heroBottom});
+    // 위 패널 수업이 이번 회차 몇 번째인지: 그 날 출석했으면 지금 수, 아니면 다음 번호 (8을 넘으면 9/8 → 새 회차 체크)
+    const att = v.attendance || {pos: 0, size: 8};
+    const no = nx ? (present ? att.pos : att.pos + 1) : 0;
+    pane().innerHTML = homeHTML(v, false, checkHTML(v), {dateSide: dateSide, todaySide: todaySide, heroBottom: heroBottom,
+      round: no ? no + '/' + att.size : '', over: no > att.size});
     if ($('mvOpen')) $('mvOpen').onclick = () => openMove(nx);
     bindCheck(pane(), paneHome);
     $('newCycle').onchange = e => {
@@ -810,7 +814,7 @@
             <button class="btn small primary" data-esave>저장</button>
             <button class="btn small ghost" data-ecancel>취소</button></div>`
         : `<div class="logrow"><span class="ld">${md(l.date)}</span><span class="lm">${l.memo ? esc(l.memo) : '<i>메모 없음</i>'}</span>${l.done ? '<span class="tag done">완료</span>' : ''}
-            <button class="btn small ghost" data-open="${esc(l.id)}">수정</button><button class="btn small ghost danger" data-del="${esc(l.id)}">삭제</button></div>`).join('');
+            <button class="btn small ghost icon edit-i" data-open="${esc(l.id)}" title="수정" aria-label="수정">수정</button><button class="btn small ghost danger icon del-i" data-del="${esc(l.id)}" title="삭제" aria-label="삭제">삭제</button></div>`).join('');
       return head + `<div class="unit" data-code="${esc(u.code)}">
         <button class="upick ${pick ? 'on' : ''}" data-pick aria-pressed="${pick ? 'true' : 'false'}"><i class="box"></i><b>${esc(u.code)}</b> ${esc(u.name)}${u.done ? ' <span class="tag done">완료한 단원</span>' : ''}</button>
         <div class="side">${pick ? `<div class="edit newlog"><label class="lbl">오늘 한 곳</label><input class="text memo-in" data-memo placeholder="예: 유형 1~6, 개념 정리" value="${esc(pick.memo)}" maxlength="200">

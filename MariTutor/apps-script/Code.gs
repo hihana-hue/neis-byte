@@ -500,10 +500,10 @@ function attendDates_(db, student) {
   return Object.keys(set).sort();
 }
 
+// 회차: 회차시작일부터 센 출석 수. 8을 넘어도 저절로 1로 돌아가지 않음(9/8) → 선생님이 '오늘부터 새 회차'를 체크하면 1/8.
 function attendance_(dates, size) {
   const n = dates.length;
-  const pos = n ? ((n - 1) % size) + 1 : 0;
-  return {count: n, size: size, round: Math.ceil(n / size), pos: pos, cycleDates: dates.slice(n - pos)};
+  return {count: n, size: size, round: Math.max(1, Math.ceil(n / size)), pos: n, cycleDates: dates.slice()};
 }
 
 // 다음 수업: 오늘 수업은 끝나는 시간까지 '오늘 수업'으로 보이고, 끝나면 다음 수업으로 넘어감.
