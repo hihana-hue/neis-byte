@@ -60,7 +60,8 @@
   }
 
   function setTop(title, back, right) {
-    $('title').textContent = title;
+    // 학생 이름이 들어간 제목이면 앞에 픽셀 학생 아이콘
+    $('title').innerHTML = (title !== APP ? '<img class="ava" src="./avatar.svg" alt="">' : '') + esc(title);
     document.title = title;
     $('back').hidden = !back;
     $('back').onclick = back || null;
@@ -547,7 +548,7 @@
     main.querySelector('.tabs').onclick = e => {
       const b = e.target.closest('[data-tab]'); if (b) { S.tab = b.dataset.tab; renderStudent(); }
     };
-    $('pane').innerHTML = S.tab === 'report' ? reportHTML(S.view) : homeHTML(S.view, true);
+    $('pane').innerHTML = S.tab === 'report' ? reportHTML(S.view) : homeHTML(S.view, true, null, roundOf(S.view));
     $('pane').classList.add('enter');
     pageSwipe($('pane'), dir => {
       const next = dir < 0 ? 'report' : 'home';
@@ -584,7 +585,7 @@
     });
     main.innerHTML = S.students.length
       ? `<div class="students">${S.students.map(s => `<button class="btn student-btn" data-id="${esc(s.id)}">
-          <b>${esc(s.name)}</b>
+          <b><img class="ava" src="./avatar.svg" alt="">${esc(s.name)}</b>
           <span>${[esc(s.grade), s.attendance ? s.attendance.pos + '/' + s.attendance.size + '회' : ''].filter(Boolean).join(' · ') || '&nbsp;'}</span>
           <span>${s.next ? '다음 ' + md(s.next.date) : '다음 수업 없음'}</span>
           <span>${s.pending ? '검사할 과제 ' + s.pending + '개' : '검사할 과제 없음'}</span></button>`).join('')}</div>`
@@ -664,6 +665,14 @@
     });
   }
   // 선생님 HOME: 다음 수업 → 출석 체크(오늘) → 숙제 검사 → 지난 수업내용
+  // 위 패널 수업이 이번 회차 몇 번째인지: 그 날 출석했으면 지금 수, 아니면 다음 번호 (8을 넘으면 9/8 → 새 회차 체크)
+  function roundOf(v) {
+    const nx = v.next, att = v.attendance || {pos: 0, size: 8};
+    if (!nx) return {};
+    const present = nx.date <= v.today && (v.attendedDates || []).indexOf(nx.date) >= 0;
+    const no = present ? att.pos : att.pos + 1;
+    return {round: no + '/' + att.size, over: no > att.size};
+  }
   function paneHome() {
     const v = S.view, d = v.today, nx = v.next;
     // 출첵: 위 패널의 수업 날짜 옆. 그 날이 오늘이거나 지난 날일 때만 체크할 수 있음
@@ -674,11 +683,7 @@
         <input type="checkbox" id="attToday" ${present ? 'checked' : ''} ${canAtt ? '' : 'disabled'}><span>출첵</span></label>`;
     const todaySide = `<label class="check small-check cycle-chip"><input type="checkbox" id="newCycle" ${v.cycleStart === d ? 'checked' : ''}><span>오늘부터 새 회차</span></label>`;
     const heroBottom = nx ? `<button class="btn small move-btn" id="mvOpen">날짜변경</button>` : '';
-    // 위 패널 수업이 이번 회차 몇 번째인지: 그 날 출석했으면 지금 수, 아니면 다음 번호 (8을 넘으면 9/8 → 새 회차 체크)
-    const att = v.attendance || {pos: 0, size: 8};
-    const no = nx ? (present ? att.pos : att.pos + 1) : 0;
-    pane().innerHTML = homeHTML(v, false, checkHTML(v), {dateSide: dateSide, todaySide: todaySide, heroBottom: heroBottom,
-      round: no ? no + '/' + att.size : '', over: no > att.size});
+    pane().innerHTML = homeHTML(v, false, checkHTML(v), Object.assign({dateSide: dateSide, todaySide: todaySide, heroBottom: heroBottom}, roundOf(v)));
     if ($('mvOpen')) $('mvOpen').onclick = () => openMove(nx);
     bindCheck(pane(), paneHome);
     $('newCycle').onchange = e => {

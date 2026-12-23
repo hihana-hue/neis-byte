@@ -826,3 +826,7 @@ body.mc .logrow .btn.icon.del-i { background-color: #f3dcd8; }
 .student-btn b { margin-bottom: 2px; }
 .chapter .ch-done { margin-left: 6px; padding: 1px 7px; font-size: .74rem; font-weight: 700; color: #fff; background: var(--em1); border-radius: 6px; }
 body.mc .chapter .ch-done { border-radius: 0; background: #5d9b3a; }
+/* 학생 이름 앞 픽셀 학생 아이콘 (원본 그림) */
+.ava { width: 1.15em; height: 1.15em; margin-right: .3em; vertical-align: -0.15em; image-rendering: pixelated; }
+.student-btn b { display: inline-flex; align-items: center; }
+#title .ava { filter: drop-shadow(1px 1px 0 rgba(40,70,110,.35)); }
