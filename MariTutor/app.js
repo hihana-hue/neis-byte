@@ -206,6 +206,27 @@
     return `<div class="cover empty" aria-hidden="true">${esc(b.title)}</div>`;
   }
 
+  // 숙제 완료율: 최근 8회(과제를 낸 날 8번) 또는 전체
+  function recentTasks(tasks, n) {
+    const ds = Array.from(new Set(tasks.map(t => t.date))).sort().reverse().slice(0, n);
+    return tasks.filter(t => ds.indexOf(t.date) >= 0);
+  }
+  function rateOf(tasks) {
+    let full = 0, part = 0, miss = 0;
+    tasks.forEach(t => { if (t.state === '완료') full++; else if (t.state === '부분') part++; else if (t.state === '미완료') miss++; });
+    const total = full + part + miss;
+    return total ? {rate: (full + part * 0.5) / total, full: full, part: part, miss: miss} : null;
+  }
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-rate]'); if (!b) return;
+    S.rateMode = b.dataset.rate;
+    const card = b.closest('.ratecard'); if (!card) return;
+    const v = S.view, tr = S.rateMode === 'all' ? rateOf(v.tasks) : rateOf(recentTasks(v.tasks, 8));
+    card.querySelectorAll('[data-rate]').forEach(x => x.classList.toggle('on', x === b));
+    const old = card.querySelector('.donut-wrap, .muted:not(.small)');
+    const html = tr ? donutHTML(tr) : '<div class="muted">아직 검사한 과제가 없습니다.</div>';
+    if (old) old.outerHTML = html; else card.insertAdjacentHTML('beforeend', html);
+  });
   function donutHTML(tr) {
     const R = 38, C = 2 * Math.PI * R, GAP = 2;
     const segs = [['완료', tr.full, 'var(--ok)'], ['부분', tr.part, 'var(--part)'], ['미완료', tr.miss, 'var(--bad)']].filter(s => s[1]);
@@ -352,14 +373,17 @@
     const tasksHTML = recent.length
       ? swipeHTML(recent.map(d => `<div class="lesson"><div class="lesson-date">${md(d)}</div>${taskListHTML(groups[d])}</div>`))
       : '<div class="muted">과제가 없습니다.</div>';
-    const rate = v.taskRate ? donutHTML(v.taskRate) : '<div class="muted">아직 검사한 과제가 없습니다.</div>';
+    const mode = S.rateMode || 'recent';
+    const tr = mode === 'all' ? rateOf(v.tasks) : rateOf(recentTasks(v.tasks, 8));
+    const rateTabs = `<div class="seg" role="tablist"><button type="button" data-rate="recent" class="${mode === 'recent' ? 'on' : ''}">최근 8회 기준</button><button type="button" data-rate="all" class="${mode === 'all' ? 'on' : ''}">전체</button></div>`;
+    const rate = tr ? donutHTML(tr) : '<div class="muted">아직 검사한 과제가 없습니다.</div>';
     const m = parts(v.today)[1];
     return `<div class="grid two">
       <section class="card span2"><h2>출석</h2>${attend}</section>
       <section class="card span2"><h2>목차별 진도</h2>${units}
         <div class="ulegend small muted"><span><i class="done"></i>완료</span><span><i class="doing"></i>진행 중</span><span><i class="todo"></i>시작 전</span></div></section>
       <section class="card span2"><h2>${m}월에 한 것</h2>${monthHTML}</section>
-      <section class="card span2"><h2>숙제 완료율</h2>${rate}</section>
+      <section class="card span2 ratecard"><div class="card-head"><h2>숙제 완료율</h2>${rateTabs}</div>${rate}</section>
       <section class="card span2 todo"><h2>최근 과제</h2>${tasksHTML}</section>
       ${gradesHTML(v)}</div>`;
   }
@@ -738,6 +762,14 @@
       calMonth[id] = t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0'); redraw();
     }; });
   }
+  // 최근 마지막 수업일: 오늘 수업이 있거나 오늘 출석했으면 오늘, 아니면 마지막으로 출석한 날 (없으면 오늘)
+  function lastClassDay(v) {
+    const t = v.today;
+    if ((v.next && v.next.date === t) || (v.attendedDates || []).indexOf(t) >= 0) return t;
+    const past = (v.attendedDates || []).filter(x => x <= t).sort();
+    return past.length ? past[past.length - 1] : t;
+  }
+  const classDayLine = (v, d) => `<div class="classday"><b>${md(d)}</b> ${d === v.today ? '오늘 수업' : '최근 수업'}</div>`;
   function paneProgress() {
     const v = S.view;
     if (!v.books.length) { pane().innerHTML = '<p class="muted">수강책이 없습니다.</p>'; return; }
@@ -762,15 +794,13 @@
           <div class="logs">${logs || (u.counts ? '' : '<span>진도율 제외</span>')}</div></div></div>`;
     }).join('');
     const picked = Object.keys(S.picks).filter(k => k.indexOf(book.id + '|') === 0);
-    pane().innerHTML = help('① 수업한 단원 버튼을 누르고 ② 필요하면 한 것을 메모하고 ③ 그 단원을 다 끝냈으면 <b>단원 완료</b>를 누른 뒤 ④ <b>진도 저장</b>. ' +
-        '진도율은 <b>단원 완료</b>한 단원 수로 계산합니다. 지난 기록은 <b>수정</b>·<b>삭제</b> 버튼으로 바로 고치거나 지웁니다.') +
-      `${v.books.length > 1 ? `<div class="row" style="margin-bottom:8px">${v.books.map(b =>
+    S.progDate = lastClassDay(v);
+    pane().innerHTML = `${v.books.length > 1 ? `<div class="row" style="margin-bottom:8px">${v.books.map(b =>
         `<button class="btn small ${b.id === book.id ? 'on' : ''}" data-book="${esc(b.id)}">${esc(b.title)}</button>`).join('')}</div>` : ''}
-      <div class="row datebar">${dateBar(v, S.progDate, 'progDate')}</div>
+      ${classDayLine(v, S.progDate)}
       <section class="card"><h2>${esc(book.title)} · 진도율 ${pct(book.rate)}</h2>${units}</section>
       <div class="savebar">${picked.length ? '' : '<p class="why">수업한 단원을 고르면 저장할 수 있어요</p>'}
         <button class="btn primary" id="saveProg" ${picked.length ? '' : 'disabled'}>${md(S.progDate)} 진도 저장${picked.length ? ' (' + picked.length + ')' : ''}</button></div>`;
-    bindDateBar('progDate', d => { S.progDate = d; paneProgress(); }, paneProgress);
     pane().querySelectorAll('[data-book]').forEach(b => { b.onclick = () => { S.book = b.dataset.book; paneProgress(); }; });
     pane().querySelectorAll('.unit').forEach(row => {
       const key = book.id + '|' + row.dataset.code;
@@ -814,23 +844,29 @@
     const v = S.view;
     const byDate = {};
     v.tasks.slice().reverse().forEach(t => { (byDate[t.date] = byDate[t.date] || []).push(t); });
-    const list = Object.keys(byDate).map(d => `<div class="chapter">${md(d)}</div>` + byDate[d].map(t => S.edit === t.id
+    const dates = Object.keys(byDate);
+    const group = d => `<div class="chapter">${md(d)}</div>` + byDate[d].map(t => S.edit === t.id
       ? `<div class="task edit-task" data-task="${esc(t.id)}"><div class="row grow"><input type="date" class="text date" data-tdate value="${esc(t.date)}">
           <input class="text grow" data-ttext value="${esc(t.text)}" maxlength="300"></div>
           <div class="row"><button class="btn small primary" data-tsave>저장</button><button class="btn small ghost" data-tdel>삭제</button>
           <button class="btn small ghost" data-tcancel>취소</button></div></div>`
-      : `<div class="task"><span>${esc(t.text)} ${stateTag(t.state)}</span><button class="btn small" data-topen="${esc(t.id)}">수정</button></div>`).join('')).join('');
-    const d = S.taskDate;
-    pane().innerHTML = help('① 낸 날짜를 고르고 ② 과제를 적은 뒤 <b>과제 추가</b>. 아래 목록의 <b>수정</b>으로 날짜·내용을 고치거나 지웁니다. 출석과 숙제 검사는 <b>HOME</b>에서 합니다.') +
-      `<div class="row datebar">${dateBar(v, d, 'taskDate')}</div>
+      : `<div class="task"><span>${esc(t.text)} ${stateTag(t.state)}</span><button class="btn small" data-topen="${esc(t.id)}">수정</button></div>`).join('');
+    // 낸 과제 전체: 수업 8번치씩 한 장, 옆으로 넘기기
+    const pages = [];
+    for (let i = 0; i < dates.length; i += 8) pages.push(dates.slice(i, i + 8).map(group).join(''));
+    const editPage = S.edit ? Math.floor(dates.findIndex(x => byDate[x].some(t => t.id === S.edit)) / 8) : 0;
+    const list = pages.length > 1 ? swipeHTML(pages) : (pages[0] || '');
+    const d = S.taskDate = lastClassDay(v);
+    pane().innerHTML = `${classDayLine(v, d)}
       <section class="card"><h2>새 과제</h2>
         <textarea class="text" id="taskText" maxlength="300" placeholder="예) 자이스토리 B 유형 03~05"></textarea>
         ${v.recentTaskTexts.length ? `<div class="muted small" style="margin:8px 0 4px">자주 내는 과제 (누르면 위 칸에 채워짐)</div>
           <div class="row">${v.recentTaskTexts.map((t, i) => `<button class="btn small" data-recent="${i}">${esc(t)}</button>`).join('')}</div>` : ''}
         <div class="row" style="justify-content:flex-end;margin-top:8px"><span class="small muted">${md(d)}에 낸 과제로 저장</span>
           <button class="btn primary" id="addTask">과제 추가</button></div></section>
-      <section class="card" style="margin-top:10px"><h2>낸 과제 전체</h2>${list || '<p class="muted" style="margin:0">아직 없습니다.</p>'}</section>`;
-    bindDateBar('taskDate', d => { S.taskDate = d; paneTask(); }, paneTask);
+      <section class="card" style="margin-top:10px"><div class="card-head"><h2>낸 과제 전체</h2>${dates.length ? `<span class="muted small">${dates.length}회 · 8회씩</span>` : ''}</div>${list || '<p class="muted" style="margin:0">아직 없습니다.</p>'}</section>`;
+    const tr = pane().querySelector('.swipe-track');
+    if (tr && editPage > 0) tr.scrollLeft = editPage * tr.clientWidth;
     pane().querySelectorAll('[data-recent]').forEach(b => { b.onclick = () => { $('taskText').value = v.recentTaskTexts[b.dataset.recent]; $('taskText').focus(); }; });
     $('addTask').onclick = () => run($('addTask'), async () => {
       const text = $('taskText').value.trim();
