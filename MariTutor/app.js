@@ -562,7 +562,7 @@
   }
 
   /* ---------- 선생님: 학생 화면 ---------- */
-  const TABS = [['home', 'HOME'], ['report', '보고서'], ['prog', '진도 기록'], ['task', '출석·과제']];
+  const TABS = [['home', 'HOME'], ['report', '보고서'], ['prog', '진도 기록'], ['task', '과제']];
   function renderTeacherStudent() {
     const v = S.view;
     setTop(v.student.name + ' ' + APP, () => run(null, async () => { const j = await api('home'); S.students = j.students; renderTeacherHome(); }));
@@ -634,9 +634,33 @@
     const present = (v.attendedDates || []).indexOf(d) >= 0;
     const att = v.attendance || {pos: 0, size: 8};
     const attCard = `<section class="card attcard"><label class="check att-check"><input type="checkbox" id="attToday" ${present ? 'checked' : ''}>
-        <span><b>오늘 출석</b> <span class="muted small">${md(d)} · 이번 회차 ${att.pos}/${att.size}회</span></span></label></section>`;
-    pane().innerHTML = homeHTML(v, false, attCard + checkHTML(v));
+        <span><b>오늘 출석</b> <span class="muted small">${md(d)} · 이번 회차 ${att.pos}/${att.size}회</span></span></label>
+        <label class="check small-check"><input type="checkbox" id="newCycle" ${v.cycleStart === d ? 'checked' : ''}><span>오늘부터 새 회차</span></label></section>`;
+    const nx = v.next;
+    const move = !nx ? '' : S.moving
+      ? `<section class="card movecard"><h2>수업 날짜 바꾸기 (보강)</h2>
+          <div class="muted small">${md(nx.date)} ${esc(nx.time)} 수업을 옮깁니다</div>
+          <div class="row" style="margin-top:8px"><input type="date" class="text date" id="mvDate" value="${esc(nx.date)}" min="${esc(v.today)}">
+            <input type="time" class="text" id="mvTime" value="${esc(nx.time)}" step="600"></div>
+          <div class="row" style="margin-top:8px;justify-content:flex-end"><button class="btn ghost" id="mvCancel">취소</button><button class="btn primary" id="mvSave">옮기기</button></div></section>`
+      : `<div class="movebar"><button class="btn small" id="mvOpen">수업 날짜 바꾸기</button></div>`;
+    pane().innerHTML = homeHTML(v, false, move + attCard + checkHTML(v));
+    if ($('mvOpen')) $('mvOpen').onclick = () => { S.moving = true; paneHome(); };
+    if ($('mvCancel')) $('mvCancel').onclick = () => { S.moving = false; paneHome(); };
+    if ($('mvSave')) $('mvSave').onclick = () => run($('mvSave'), async () => {
+      const to = $('mvDate').value, time = $('mvTime').value;
+      if (!to) { toast('날짜를 골라 주세요.'); return; }
+      const j = await api('moveClass', {studentId: S.sid, from: nx.date, to: to, time: time});
+      S.moving = false; toast(md(to) + ' ' + time + '로 옮겼습니다.'); applyView(j);
+    });
     bindCheck(pane(), paneHome);
+    $('newCycle').onchange = e => {
+      const cb = e.currentTarget, on = cb.checked;
+      cb.disabled = true;
+      api('startCycle', {studentId: S.sid, date: d, on: on})
+        .then(j => { toast(on ? '오늘부터 새 회차를 셉니다.' : '새 회차를 취소했습니다.'); applyView(j); })
+        .catch(err => { cb.checked = !on; cb.disabled = false; if (!err.handled) toast(err.message); });
+    };
     $('attToday').onchange = e => {
       const cb = e.currentTarget, on = cb.checked;
       cb.disabled = true;
@@ -760,17 +784,9 @@
           <button class="btn small ghost" data-tcancel>취소</button></div></div>`
       : `<div class="task"><span>${esc(t.text)} ${stateTag(t.state)}</span><button class="btn small" data-topen="${esc(t.id)}">수정</button></div>`).join('')).join('');
     const d = S.taskDate;
-    const att = v.attendance || {pos: 0, size: 8, count: 0, round: 0};
-    const present = (v.attendedDates || []).indexOf(d) >= 0;
-    pane().innerHTML = help('① 수업 날짜를 확인하고 ② <b>출석 체크</b>를 누르세요. 과제를 내도 출석 체크를 안 하면 출석으로 세지 않습니다. ' +
-        '③ 과제를 적고 <b>과제 추가</b>. 숙제 검사와 오늘 출석은 <b>HOME</b>에서 합니다. 아래 목록의 <b>수정</b>으로 날짜·내용을 고치거나 지울 수 있습니다.') +
+    pane().innerHTML = help('① 낸 날짜를 고르고 ② 과제를 적은 뒤 <b>과제 추가</b>. 아래 목록의 <b>수정</b>으로 날짜·내용을 고치거나 지웁니다. 출석과 숙제 검사는 <b>HOME</b>에서 합니다.') +
       `<div class="row datebar">${dateBar(v, d, 'taskDate')}</div>
-      <section class="card"><div class="att"><div><h2 style="margin:0 0 2px">출석</h2>
-          <div><b>${md(d)}</b> ${present ? '<span class="tag 완료">출석함</span>' : '<span class="tag 미검사">체크 안 함</span>'}</div>
-          <div class="muted small">이번 회차 ${att.pos}/${att.size}회 · ${v.cycleStart ? '회차 시작 ' + md(v.cycleStart) : '회차 시작일 없음(처음부터 셈)'}</div></div>
-        <div class="row">${present ? '<button class="btn" id="attOff">출석 취소</button>' : '<button class="btn primary" id="attOn">출석 체크</button>'}
-          <label class="check small-check"><input type="checkbox" id="newCycle" ${v.cycleStart === d ? 'checked' : ''}><span>이 날부터 새 회차</span></label></div></div></section>
-      <section class="card" style="margin-top:10px"><h2>새 과제</h2>
+      <section class="card"><h2>새 과제</h2>
         <textarea class="text" id="taskText" maxlength="300" placeholder="예) 자이스토리 B 유형 03~05"></textarea>
         ${v.recentTaskTexts.length ? `<div class="muted small" style="margin:8px 0 4px">자주 내는 과제 (누르면 위 칸에 채워짐)</div>
           <div class="row">${v.recentTaskTexts.map((t, i) => `<button class="btn small" data-recent="${i}">${esc(t)}</button>`).join('')}</div>` : ''}
@@ -778,20 +794,6 @@
           <button class="btn primary" id="addTask">과제 추가</button></div></section>
       <section class="card" style="margin-top:10px"><h2>낸 과제 전체</h2>${list || '<p class="muted" style="margin:0">아직 없습니다.</p>'}</section>`;
     bindDateBar('taskDate', d => { S.taskDate = d; paneTask(); }, paneTask);
-    const attend = (btn, on) => run(btn, async () => {
-      applyView(await api('setAttendance', {studentId: S.sid, date: d, present: on}));
-      toast(md(d) + (on ? ' 출석으로 체크했습니다.' : ' 출석을 취소했습니다.'));
-    });
-    if ($('attOn')) $('attOn').onclick = () => attend($('attOn'), true);
-    if ($('attOff')) $('attOff').onclick = () => attend($('attOff'), false);
-    $('newCycle').onchange = e => {
-      const cb = e.currentTarget, on = cb.checked;
-      cb.disabled = true;
-      api('startCycle', {studentId: S.sid, date: d, on: on})
-        .then(j => { applyView(j); toast(on ? md(d) + '부터 새 회차를 셉니다.' : '새 회차를 취소했습니다.'); })
-        .catch(err => { cb.checked = !on; if (!err.handled) toast(err.message); })
-        .finally(() => { if (cb.isConnected) cb.disabled = false; });
-    };
     pane().querySelectorAll('[data-recent]').forEach(b => { b.onclick = () => { $('taskText').value = v.recentTaskTexts[b.dataset.recent]; $('taskText').focus(); }; });
     $('addTask').onclick = () => run($('addTask'), async () => {
       const text = $('taskText').value.trim();

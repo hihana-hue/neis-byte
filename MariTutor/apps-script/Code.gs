@@ -48,6 +48,7 @@ const ACTIONS_ = {
   updateTask: req => updateTask_(req),
   setAttendance: req => setAttendance_(req),
   startCycle: req => startCycle_(req),
+  moveClass: req => moveClass_(req),
   saveGrades: req => saveGrades_(req),
   checkMyTask: req => checkMyTask_(req),
   requestGrades: req => requestGrades_(req),
@@ -395,6 +396,24 @@ function requestGrades_(req) {
   });
 }
 
+// 수업 날짜 바꾸기(보강): 일정 탭에서 그 학생의 from 날짜 수업을 to 날짜·시간으로 옮김. 메모에 원래 날짜를 남김.
+function moveClass_(req) {
+  teacher_(req);
+  const sid = String(req.studentId || '');
+  const from = validDate_(req.from), to = validDate_(req.to);
+  if (!from || !to) throw new Error('날짜를 골라 주세요.');
+  const time = time_(req.time);
+  return withLock_(() => {
+    const row = rows_('일정').find(r => str_(r['학생ID']) === sid && date_(r['수업날짜']) === from);
+    if (!row) throw new Error('바꿀 수업을 일정에서 찾을 수 없습니다.');
+    const cells = {'수업날짜': to};
+    if (time) cells['시작시간'] = time;
+    const orig = str_(row['메모']);
+    if (from !== to && orig.indexOf('보강') < 0) cells['메모'] = ('보강 (원래 ' + from.slice(5).replace('-', '/') + ') ' + orig).trim();
+    setCells_('일정', row._row, cells);
+    return {view: studentView_(db_(), sid)};
+  });
+}
 function startCycle_(req) {
   teacher_(req);
   const sid = String(req.studentId || '');

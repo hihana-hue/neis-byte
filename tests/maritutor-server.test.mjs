@@ -201,3 +201,15 @@ console.log('maritutor server ok');
   assert.equal(context.nextClass_(sch, 'S9', '2030-03-08', '11:31'), null);
   console.log('next class ok');
 }
+
+// 수업 날짜 바꾸기(보강)
+{
+  const r1 = call({action: 'moveClass', token: teacher, studentId: 'S01', from: '2099-01-02', to: '2099-01-03', time: '17:00'});
+  assert.equal(r1.ok, true, r1.error);
+  assert.equal(r1.view.next.date, '2099-01-03');
+  assert.equal(r1.view.next.time, '17:00');
+  assert.ok(r1.view.next.memo.indexOf('보강') === 0);
+  assert.equal(call({action: 'moveClass', token: student.token, studentId: 'S01', from: '2099-01-03', to: '2099-01-04'}).ok, false, '학생은 못 바꿈');
+  assert.equal(call({action: 'moveClass', token: teacher, studentId: 'S01', from: '2099-02-09', to: '2099-02-10'}).ok, false, '없는 수업');
+  console.log('move class ok');
+}

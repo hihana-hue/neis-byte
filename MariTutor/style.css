@@ -693,3 +693,7 @@ body.mc .count, body.mc .badge { border-radius: 0; }
 label.check.att-check { gap: 12px; }
 label.check.att-check input:not(:checked)::after { opacity: 0; }
 .checkcard { margin-top: var(--sp-panel); }
+.attcard { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.movebar { display: flex; justify-content: flex-end; margin-top: 8px; }
+.movecard { margin-top: var(--sp-panel); }
+.movecard input[type=time] { max-width: 130px; }
