@@ -207,7 +207,7 @@
     }).join('');
     return `<div class="donut-wrap">
       <svg class="donut" viewBox="0 0 100 100" role="img" aria-label="과제 완료율 ${pct(tr.rate)}">
-        <g transform="rotate(-90 50 50)"><circle r="${R}" cx="50" cy="50" fill="none" stroke="var(--brand-soft)" stroke-width="13"/>${arcs}</g>
+        <g transform="rotate(-90 50 50)"><circle r="${R}" cx="50" cy="50" fill="none" stroke="var(--g2)" stroke-width="13"/>${arcs}</g>
         <text x="50" y="50" text-anchor="middle" dominant-baseline="central" class="donut-num">${pct(tr.rate)}</text></svg>
       <ul class="legend">
         <li><i style="background:var(--ok)"></i>완료 <b>${tr.full}</b></li>
@@ -263,6 +263,21 @@
   }
 
   // 학습 보고서: 출석(8회) → 숙제 완료율 → 목차별 진도 → 이번 달에 한 것 → 최근 4회 과제
+  // 수업 2회씩 한 장, 옆으로 넘기기 (최신이 첫 장)
+  function swipeHTML(items) {
+    const pages = [];
+    for (let i = 0; i < items.length; i += 2) pages.push(items.slice(i, i + 2).join(''));
+    if (pages.length < 2) return pages.join('');
+    return `<div class="swipe"><div class="swipe-track">${pages.map(p => `<div class="swipe-page">${p}</div>`).join('')}</div>
+      <div class="swipe-dots">${pages.map((_, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}<span>옆으로 넘기면 이전 수업</span></div></div>`;
+  }
+  document.addEventListener('scroll', e => {
+    const t = e.target;
+    if (!t.classList || !t.classList.contains('swipe-track')) return;
+    const i = Math.round(t.scrollLeft / t.clientWidth);
+    t.parentNode.querySelectorAll('.swipe-dots i').forEach((d, k) => d.classList.toggle('on', k === i));
+  }, true);
+
   function reportHTML(v) {
     if (!v.attendance || !v.history) return '<p class="err">서버를 새 버전으로 다시 배포해야 보고서가 보입니다.</p>';
     const a = v.attendance;
@@ -285,24 +300,24 @@
     const month = v.today.slice(0, 7);
     const monthLessons = v.history.filter(h => h.date.slice(0, 7) === month && h.progress.length);
     const monthHTML = monthLessons.length
-      ? monthLessons.map(h => `<div class="lesson"><div class="lesson-date">${md(h.date)}</div>${lessonHTML(h.progress)}</div>`).join('')
+      ? swipeHTML(monthLessons.map(h => `<div class="lesson"><div class="lesson-date">${md(h.date)}</div>${lessonHTML(h.progress)}</div>`))
       : '<div class="muted">이번 달 기록이 없습니다.</div>';
     const groups = {};
     v.tasks.forEach(t => { (groups[t.date] = groups[t.date] || []).push(t); });
-    const recent = Object.keys(groups).sort().reverse().slice(0, 4);
+    const recent = Object.keys(groups).sort().reverse().slice(0, 8);
     const tasksHTML = recent.length
-      ? recent.map(d => `<div class="lesson"><div class="lesson-date">${md(d)}에 낸 과제</div>${taskListHTML(groups[d])}</div>`).join('')
+      ? swipeHTML(recent.map(d => `<div class="lesson"><div class="lesson-date">${md(d)}에 낸 과제</div>${taskListHTML(groups[d])}</div>`))
       : '<div class="muted">과제가 없습니다.</div>';
     const rate = v.taskRate ? donutHTML(v.taskRate) : '<div class="muted">아직 검사한 과제가 없습니다.</div>';
     const m = parts(v.today)[1];
     return `<div class="grid two">
       <section class="card"><h2>출석</h2>${attend}</section>
       <section class="card"><h2>숙제 완료율</h2>${rate}</section>
-      ${gradesHTML(v)}
       <section class="card span2"><h2>목차별 진도</h2>${units}
         <div class="ulegend small muted"><span><i class="done"></i>완료</span><span><i class="doing"></i>진행 중</span><span><i class="todo"></i>시작 전</span></div></section>
-      <section class="card"><h2>${m}월에 한 것</h2>${monthHTML}</section>
-      <section class="card"><h2>최근 4회 과제</h2>${tasksHTML}</section></div>`;
+      <section class="card span2"><h2>${m}월에 한 것</h2>${monthHTML}</section>
+      <section class="card span2"><h2>최근 과제</h2>${tasksHTML}</section>
+      ${gradesHTML(v)}</div>`;
   }
 
   /* ---------- 성적 (첫 로그인 입력 · 보고서 그래프) ---------- */

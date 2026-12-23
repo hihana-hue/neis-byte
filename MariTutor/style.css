@@ -1,22 +1,28 @@
 /* 열공노트 화면 스타일 */
 :root {
-  /* 애플 스타일: 흑백 위주, 색은 아주 작은 점에만 */
+  /* 애플 스타일: 흑백 위주, 색은 에메랄드→회색 한 줄기만 (연하게) */
   --bg: #f5f5f7;
   --card: #ffffff;
   --ink: #1d1d1f;
   --sub: #86868b;
   --sub2: #424245;
   --line: #e8e8ed;
-  --brand: #1d1d1f;      /* 버튼·선택·막대 = 검정 */
+  --brand: #3a3a3a;      /* 면이 있는 버튼 */
   --brand-ink: #1d1d1f;
   --brand-soft: #f0f0f2;
   --accent: #1d1d1f;
   --accent-soft: #f0f0f2;
-  --ok: #1d1d1f;  --ok-soft: #f0f0f2;     /* 원그래프: 완료 검정 */
-  --part: #8e8e93; --part-soft: #f0f0f2;  /* 부분 회색 */
-  --bad: #d1d1d6; --bad-soft: #f0f0f2;    /* 미완료 연회색 */
-  /* 작은 점에만 쓰는 포인트 색 */
-  --c-ok: #0a8f86; --c-part: #e0a030; --c-bad: #ec5c77; --c-wait: #c7c7cc;
+  /* 에메랄드 → 회색 단계 */
+  --em: #0b6f78;         /* 글자 */
+  --em1: #4fa3a9;        /* 그래프 주색 (연한 에메랄드) */
+  --em2: #9ccdd0;        /* 중간 */
+  --em3: #e3f1f2;        /* 아주 연한 면 */
+  --g1: #c7c7cc;         /* 회색 */
+  --g2: #ececf0;         /* 연회색 */
+  --ok: var(--em1); --ok-soft: var(--em3);
+  --part: var(--em2); --part-soft: var(--em3);
+  --bad: var(--g1); --bad-soft: var(--g2);
+  --c-ok: var(--em1); --c-part: var(--em2); --c-bad: #aeaeb2; --c-wait: #d1d1d6;
   --radius: 18px;
   --gap: 6px;
   font-size: 15px;
@@ -24,9 +30,9 @@
 @media (prefers-color-scheme: dark) {
   :root {
     --bg: #000000; --card: #1c1c1e; --ink: #f5f5f7; --sub: #98989d; --sub2: #d1d1d6; --line: #38383a;
-    --brand: #f5f5f7; --brand-ink: #f5f5f7; --brand-soft: #2c2c2e; --accent: #f5f5f7; --accent-soft: #2c2c2e;
-    --ok: #f5f5f7; --ok-soft: #2c2c2e; --part: #8e8e93; --part-soft: #2c2c2e; --bad: #48484a; --bad-soft: #2c2c2e;
-    --c-ok: #30c5b9; --c-part: #ffbf4d; --c-bad: #ff7d96; --c-wait: #636366;
+    --brand: #d1d1d6; --brand-ink: #f5f5f7; --brand-soft: #2c2c2e; --accent: #f5f5f7; --accent-soft: #2c2c2e;
+    --em: #7cc9ce; --em1: #4fb3ba; --em2: #2f7479; --em3: #173638; --g1: #48484a; --g2: #2c2c2e;
+    --c-bad: #636366; --c-wait: #48484a;
   }
 }
 * { box-sizing: border-box; }
@@ -384,3 +390,35 @@ label.check input:checked { background: var(--ink); }
 .tabs .btn { white-space: nowrap; }
 .tabs .count { min-width: 16px; padding: 0 4px; font-size: .68rem; line-height: 16px; margin-left: 2px; }
 @media (max-width: 599px) { .tabs .btn { font-size: .8rem; padding: 6px 1px; } }
+
+/* ===== 에메랄드·회색 포인트 (연하게) ===== */
+.btn.on, .btn.s-미검사.on, .btn.s-완료.on, .btn.s-부분.on, .btn.s-미완료.on { background: var(--em3); color: var(--em); }
+.btn.primary { background: var(--brand); color: #fff; }
+@media (prefers-color-scheme: dark) { .btn.primary { color: #000; } }
+.count, .tabs .count { background: var(--em1); }
+.hero-bar i, .bar i { background: var(--em1); }
+.bar { background: var(--g2); }
+label.check input:checked { background: var(--em1); }
+@media (prefers-color-scheme: dark) { label.check input::after { border-color: #fff; } }
+.att-dots i { border-color: var(--g1); }
+.att-dots i.full { background: var(--em1); border-color: var(--em1); }
+.ucell.done { background: var(--em3); border-color: var(--em3); color: var(--em); }
+.ucell.doing { background: var(--card); border: 1.5px solid var(--em2); color: var(--sub2); }
+.ulegend i { border-color: var(--em2); }
+.ulegend i.done { background: var(--em3); border-color: var(--em1); }
+.g-line { stroke: var(--em1); stroke-width: 2; }
+.g-dot { fill: var(--em1); }
+.g-grid { stroke: var(--g2); }
+.gblock .tag.완료, .tip .up { color: var(--em); }
+.tip .down { color: var(--sub2); }
+.tag.self::before { background: var(--em1); }
+
+/* 옆으로 넘기기: 수업 2회씩 한 장 */
+.swipe-track { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.swipe-track::-webkit-scrollbar { display: none; }
+.swipe-page { flex: 0 0 100%; scroll-snap-align: start; padding-right: 2px; }
+.swipe-dots { display: flex; align-items: center; gap: 6px; margin-top: 10px; }
+.swipe-dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--g1); transition: background .2s, width .2s; }
+.swipe-dots i.on { width: 16px; border-radius: 3px; background: var(--em1); }
+.swipe-dots span { margin-left: auto; font-size: .78rem; color: var(--sub); }
+@media (prefers-reduced-motion: reduce) { .swipe-dots i { transition: none; } }
