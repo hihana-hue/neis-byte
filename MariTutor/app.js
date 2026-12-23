@@ -63,6 +63,8 @@
     $('back').hidden = !back;
     $('back').onclick = back || null;
     $('topRight').innerHTML = right || '';
+    // 학생 화면만 마인크래프트 느낌(하늘·잔디 블록)
+    document.body.classList.toggle('mc', !!(S.token && S.me && S.me.role === 'student'));
   }
   function clearLogin() { S.token = ''; S.me = null; save(KEY.token, ''); save(KEY.me, ''); }
 

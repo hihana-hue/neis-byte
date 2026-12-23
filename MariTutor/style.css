@@ -442,3 +442,58 @@ label.check input:checked { background: var(--em1); }
 .lesson .memo { margin-top: var(--sp-in); }
 .swipe-page .lesson:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
 .swipe-dots { margin-top: var(--sp-group); }
+
+/* ===== 학생 화면: 하늘 + 잔디 블록 (마인크래프트 색만 사용) ===== */
+body.mc {
+  color-scheme: light;
+  --bg: #c4e0f7; --card: #f4efe4; --ink: #2b2b2b; --sub: #6b6458; --sub2: #4a4337; --line: #e2d8c4;
+  --brand: #5d9b3a; --brand-ink: #3d6b25; --brand-soft: #e6dcc8;
+  --em: #3d6b25; --em1: #5d9b3a; --em2: #a3cf7a; --em3: #e3f0d3; --g1: #b5aa95; --g2: #e6dcc8;
+  --ok: #5d9b3a; --part: #a3cf7a; --bad: #b5aa95;
+  --c-ok: #5d9b3a; --c-part: #a3cf7a; --c-bad: #8b6a4a; --c-wait: #b5aa95;
+  background: linear-gradient(#7fb0ec, #a8d0f4 40%, #c4e0f7 80%) fixed #c4e0f7; color: var(--ink);
+}
+html:has(body.mc) { background: #c4e0f7; }
+body.mc .top { background: transparent; }
+body.mc .top h1 { color: #fff; text-shadow: 2px 2px 0 rgba(40,70,110,.35); }
+body.mc .top .btn { background: #8b8b8b; color: #fff; border-radius: 0; box-shadow: inset 2px 2px 0 #b5b5b5, inset -2px -2px 0 #5a5a5a; text-shadow: 1px 1px 0 #3a3a3a; }
+body.mc .today { color: #fff; text-shadow: 1px 1px 0 rgba(40,70,110,.35); }
+body.mc .tabs { background: rgba(0,0,0,.18); border-radius: 0; padding: 4px; gap: 4px; box-shadow: none; }
+body.mc .tabs .btn { border-radius: 0; color: #fff; background: #8b8b8b; box-shadow: inset 2px 2px 0 #b5b5b5, inset -2px -2px 0 #5a5a5a; text-shadow: 1px 1px 0 #3a3a3a; }
+body.mc .tabs .btn.on { background: #5d9b3a; box-shadow: inset 2px 2px 0 #86c25a, inset -2px -2px 0 #3d6b25; color: #fff; }
+body.mc .card { border-radius: 0 !important; background: var(--card); border: 3px solid #3b2a1a !important; box-shadow: 4px 4px 0 rgba(30,50,80,.25); padding: 18px 18px 20px; }
+body.mc .card h2 { color: #3b2a1a; }
+body.mc .btn { border-radius: 0; }
+body.mc .btn.primary { background: #5d9b3a; color: #fff; box-shadow: inset 2px 2px 0 #86c25a, inset -2px -2px 0 #3d6b25; }
+body.mc .btn.on { background: #5d9b3a; color: #fff; }
+/* 맨 위 카드: 잔디 블록 */
+body.mc .hero { border-radius: 0; background: var(--card); border: 3px solid #3b2a1a; box-shadow: 4px 4px 0 rgba(30,50,80,.25); position: relative; padding-top: 30px; }
+body.mc .hero::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 12px;
+  background: repeating-linear-gradient(90deg, #5d9b3a 0 12px, #6fae47 12px 24px); border-bottom: 3px solid #3d6b25; }
+body.mc .hero-date { color: #3b2a1a; }
+body.mc .hero-dd { color: #5d9b3a; }
+body.mc .hero-bar, body.mc .bar { height: 12px; border-radius: 0; background: #8b6a4a; border: 2px solid #3b2a1a; }
+body.mc .hero-bar i, body.mc .bar i { border-radius: 0; background: repeating-linear-gradient(90deg, #6fae47 0 10px, #5d9b3a 10px 12px); }
+body.mc .hero-rate b, body.mc .count-pill { color: #3d6b25; }
+body.mc .hero-cover .cover, body.mc .cover { border-radius: 0; border: 3px solid #3b2a1a; box-shadow: 3px 3px 0 rgba(0,0,0,.2); }
+body.mc label.check input { border-radius: 0; background: #c6c6c6; box-shadow: inset 2px 2px 0 #8b8b8b; }
+body.mc label.check input:not(:checked)::after { opacity: 0; }
+body.mc label.check input:checked { background: #5d9b3a; box-shadow: inset 2px 2px 0 #3d6b25; }
+body.mc .tag::before { border-radius: 0; width: 7px; height: 7px; }
+body.mc .memo, body.mc .card.note .memo { border-radius: 0; background: #e6dcc8; border-left: 4px solid #8b6a4a; color: var(--sub2); }
+body.mc .lesson-date { color: #3b2a1a; }
+body.mc .att-dots i { border-radius: 0; }
+body.mc .ucell { border-radius: 0; }
+body.mc .swipe-dots i, body.mc .swipe-dots i.on { border-radius: 0; }
+body.mc .tip { border-radius: 0; border: 2px solid #3b2a1a; }
+
+/* 이번 과제만: 회색 상자 창 + 움푹한 칸 */
+body.mc .card.todo { background: #c6c6c6; border: 0 !important; box-shadow: inset 3px 3px 0 #fff, inset -3px -3px 0 #555, 0 0 0 3px #1e1e1e; }
+body.mc .card.todo h2 { color: #3f3f3f; }
+body.mc .card.todo .muted { color: #555; }
+body.mc .card.todo .count-pill { color: #2f5a1a; }
+body.mc .list.tasks li { background: #8b8b8b; margin-bottom: 6px; padding: 8px 10px; box-shadow: inset 2px 2px 0 #373737, inset -2px -2px 0 #fff; }
+body.mc .list.tasks li label.check span { color: #fff; text-shadow: 1px 1px 0 #3f3f3f; }
+body.mc .list.tasks li label.check.done span { color: #dcdcdc; }
+body.mc .list.tasks li .tag { color: #fff; }
+body.mc .list.tasks li .tag.완료::before { background: #7cc33a; }
