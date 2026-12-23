@@ -301,9 +301,12 @@
     const a = v.attendance;
     const dots = Array.from({length: a.size}, (_, i) => `<i class="${i < a.pos ? 'full' : ''}"></i>`).join('');
     const attend = a.count
-      ? `<div class="att"><div><div class="big">${a.pos}/${a.size}회</div><div class="muted small">${a.round}번째 ${a.size}회 과정 · 누적 ${a.count}회</div></div>
-          <div class="att-dots" aria-hidden="true">${dots}</div>${craftHTML(a.pos, a.size)}</div>
-          <div class="chips">${a.cycleDates.map((d, i) => `<span class="chip">${i + 1}회 ${md(d)}</span>`).join('')}</div>`
+      ? (a.size === 8 && document.body.classList.contains('mc')
+        ? `<div class="att-box">${craftHTML(a.pos, a.size)}<div class="big">${a.pos}/${a.size}회</div><div class="muted small">${a.round}번째 ${a.size}회 과정 · 누적 ${a.count}회</div>
+          <div class="chips">${a.cycleDates.map((d, i) => `<span class="chip">${i + 1}회 ${md(d)}</span>`).join('')}</div></div>`
+        : `<div class="att"><div><div class="big">${a.pos}/${a.size}회</div><div class="muted small">${a.round}번째 ${a.size}회 과정 · 누적 ${a.count}회</div></div>
+          <div class="att-dots" aria-hidden="true">${dots}</div></div>
+          <div class="chips">${a.cycleDates.map((d, i) => `<span class="chip">${i + 1}회 ${md(d)}</span>`).join('')}</div>`)
       : '<div class="muted">아직 출석 기록이 없습니다.</div>';
     const units = v.books.map(b => {
       const counted = b.units.filter(u => u.counts);
