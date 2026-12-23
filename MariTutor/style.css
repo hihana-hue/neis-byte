@@ -820,3 +820,9 @@ body.mc .logrow .btn.icon.del-i { background-color: #f3dcd8; }
 .tag.heart-only { font-size: 0; line-height: 0; padding: 0; }
 .tag.heart-only::before { margin-right: 0 !important; }
 .upick.udone .uname { text-decoration: line-through; text-decoration-thickness: 1.5px; opacity: .5; }
+/* 선생님 첫 화면 학생 카드: 이름 / 학년·회차 / 다음 수업 / 검사할 과제, 촘촘하게 같은 모양 */
+.students { align-items: stretch; }
+.student-btn { justify-content: flex-start; gap: 1px; line-height: 1.35; padding: 10px 12px; }
+.student-btn b { margin-bottom: 2px; }
+.chapter .ch-done { margin-left: 6px; padding: 1px 7px; font-size: .74rem; font-weight: 700; color: #fff; background: var(--em1); border-radius: 6px; }
+body.mc .chapter .ch-done { border-radius: 0; background: #5d9b3a; }

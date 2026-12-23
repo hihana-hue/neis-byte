@@ -584,7 +584,9 @@
     });
     main.innerHTML = S.students.length
       ? `<div class="students">${S.students.map(s => `<button class="btn student-btn" data-id="${esc(s.id)}">
-          <b>${esc(s.name)}</b><span>${esc(s.grade)}${s.attendance ? ' · ' + s.attendance.pos + '/' + s.attendance.size + '회' : ''}${s.next ? ' · 다음 ' + md(s.next.date) : ''}</span>
+          <b>${esc(s.name)}</b>
+          <span>${[esc(s.grade), s.attendance ? s.attendance.pos + '/' + s.attendance.size + '회' : ''].filter(Boolean).join(' · ') || '&nbsp;'}</span>
+          <span>${s.next ? '다음 ' + md(s.next.date) : '다음 수업 없음'}</span>
           <span>${s.pending ? '검사할 과제 ' + s.pending + '개' : '검사할 과제 없음'}</span></button>`).join('')}</div>`
       : '<p class="muted center pad">학생 탭에 학생이 없습니다.</p>';
     main.querySelectorAll('.student-btn').forEach(b => { b.onclick = () => run(b, () => openStudent(b.dataset.id)); });
@@ -806,14 +808,15 @@
     let chapter = '';
     const units = book.units.map(u => {
       const pick = S.picks[book.id + '|' + u.code];
-      const head = u.chapter !== chapter ? `<div class="chapter">${esc(chapter = u.chapter)}</div>` : '';
+      const chDone = c => { const us = book.units.filter(x => x.chapter === c && x.counts); return us.length > 0 && us.every(x => x.done); };
+      const head = u.chapter !== chapter ? `<div class="chapter">${esc(chapter = u.chapter)}${chDone(u.chapter) ? ' <span class="ch-done">완료</span>' : ''}</div>` : '';
       const logs = u.logs.map(l => S.edit === l.id
         ? `<div class="edit" data-log="${esc(l.id)}"><input type="date" class="text date" data-edate value="${esc(l.date)}">
             <input class="text" data-ememo value="${esc(l.memo)}" placeholder="메모 (선택)" maxlength="200">
             <button class="btn small ${l.done ? 'on' : ''}" data-edone>단원 완료</button>
             <button class="btn small primary" data-esave>저장</button>
             <button class="btn small ghost" data-ecancel>취소</button></div>`
-        : `<div class="logrow"><span class="ld">${md(l.date)}</span><span class="lm">${l.memo ? esc(l.memo) : '<i>메모 없음</i>'}</span>${l.done ? '<span class="tag done heart-only" title="완료" aria-label="완료"></span>' : ''}
+        : `<div class="logrow"><span class="ld">${md(l.date)}</span><span class="lm">${l.memo ? esc(l.memo) : '<i>메모 없음</i>'}</span>
             <button class="btn small ghost icon edit-i" data-open="${esc(l.id)}" title="수정" aria-label="수정">수정</button><button class="btn small ghost danger icon del-i" data-del="${esc(l.id)}" title="삭제" aria-label="삭제">삭제</button></div>`).join('');
       return head + `<div class="unit" data-code="${esc(u.code)}">
         <button class="upick ${pick ? 'on' : ''} ${u.done ? 'udone' : ''}" data-pick aria-pressed="${pick ? 'true' : 'false'}"><i class="box"></i><span class="uname"><b>${esc(u.code)}</b> ${esc(u.name)}</span>${u.done ? ' <span class="tag done heart-only" title="완료한 단원" aria-label="완료한 단원"></span>' : ''}</button>
