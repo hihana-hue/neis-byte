@@ -1,16 +1,16 @@
 /* 열공노트 화면 스타일 */
 :root {
-  /* 60·30·10: 배경 바닐라 크림 · 주조 핫핑크 · 강조 에메랄드 */
-  --bg: #f0dccb;
+  /* 바탕·글자는 회색 계열, 포인트는 두 색: 핫핑크(주) · 에메랄드(강조) */
+  --bg: #f2f4f6;
   --card: #ffffff;
-  --ink: #2b211c;
-  --sub: #8a776b;
-  --sub2: #5e4f46;
-  --line: #efe4da;
-  --brand: #ec5c77;      /* 주조 30: 버튼·선택·막대 */
+  --ink: #191f28;
+  --sub: #8b95a1;
+  --sub2: #4e5968;
+  --line: #f2f4f6;
+  --brand: #ec5c77;      /* 포인트 1: 버튼·선택·막대 */
   --brand-ink: #c43a56;  /* 핑크 글자 (읽기 쉬운 진한 핑크) */
   --brand-soft: #fde8ec;
-  --accent: #076973;     /* 강조 10: 날짜·숫자 */
+  --accent: #076973;     /* 포인트 2: 날짜·숫자 */
   --accent-soft: #ddefef;
   --ok: #076973;
   --ok-soft: #ddefef;
@@ -24,7 +24,7 @@
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #1c1613; --card: #29211d; --ink: #f6ece4; --sub: #a8968a; --sub2: #d2c4ba; --line: #3a2f29;
+    --bg: #101013; --card: #1e1e23; --ink: #f2f4f6; --sub: #7e8590; --sub2: #b0b8c1; --line: #2b2b31;
     --brand: #ef6b84; --brand-ink: #f593a6; --brand-soft: #45222b; --accent: #43b6bf; --accent-soft: #163a3c;
     --ok: #43b6bf; --ok-soft: #163a3c; --part: #f0b44a; --part-soft: #3d2f14; --bad: #ff8a7f; --bad-soft: #45201d;
   }
@@ -186,7 +186,7 @@ input.date { width: auto; min-height: 32px; padding: 3px 6px; }
 .ucell.done { background: var(--brand); border-color: var(--brand-ink); color: #fff; }
 .ucell.doing { background: var(--brand-soft); border-color: var(--brand-ink); color: var(--brand-ink); }
 .ucell.todo { color: var(--sub); }
-@media (prefers-color-scheme: dark) { .ucell.done { color: #1c1613; } }
+@media (prefers-color-scheme: dark) { .ucell.done { color: #101013; } }
 .ulegend { display: flex; gap: 12px; }
 .ulegend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; border: 1px solid var(--brand); }
 .ulegend i.done { background: var(--brand); }
@@ -235,7 +235,7 @@ body { letter-spacing: -0.02em; }
 
 /* 탭: 글자 + 밑줄 */
 .tabs { background: transparent; padding: 0 4px; gap: 18px; border-radius: 0; box-shadow: none; border-bottom: 1px solid var(--line); margin-bottom: 14px; }
-@media (prefers-color-scheme: light) { .tabs { border-bottom-color: #e2cdbb; } }
+@media (prefers-color-scheme: light) { .tabs { border-bottom-color: #e5e8eb; } }
 .tabs .btn { flex: 0 0 auto; background: transparent; border: 0; border-radius: 0; padding: 10px 2px; min-height: 44px;
   font-size: 1.02rem; font-weight: 700; color: var(--sub); box-shadow: inset 0 -2px 0 transparent; }
 .tabs .btn.on { background: transparent; color: var(--ink); box-shadow: inset 0 -2px 0 var(--ink); }
@@ -253,7 +253,7 @@ body { letter-spacing: -0.02em; }
 .hero-book { margin-top: 20px; font-size: .95rem; font-weight: 600; color: var(--ink); }
 .hero-book span { color: var(--sub); font-weight: 500; margin-right: 4px; }
 .hero-bar { height: 8px; border-radius: 8px; background: var(--line); margin-top: 8px; overflow: hidden; }
-@media (prefers-color-scheme: light) { .hero-bar { background: #f5ece4; } }
+@media (prefers-color-scheme: light) { .hero-bar { background: #f2f4f6; } }
 .hero-bar i { display: block; height: 100%; background: var(--brand); border-radius: 8px; }
 .hero-rate { font-size: .85rem; color: var(--sub); margin-top: 6px; }
 .hero-rate b { color: var(--accent); font-weight: 700; }
@@ -268,8 +268,8 @@ body { letter-spacing: -0.02em; }
 .list.tasks li { padding: 12px 0; border: 0; }
 label.check { display: flex; align-items: center; gap: 12px; cursor: pointer; min-height: 32px; font-size: 1.02rem; font-weight: 500; color: var(--ink); }
 label.check input { appearance: none; -webkit-appearance: none; width: 26px; height: 26px; flex: none; margin: 0; cursor: pointer;
-  border-radius: 50%; background: #e6d6c9; display: grid; place-content: center; transition: background .15s; }
-@media (prefers-color-scheme: dark) { label.check input { background: #4a3d36; } }
+  border-radius: 50%; background: #d1d6db; display: grid; place-content: center; transition: background .15s; }
+@media (prefers-color-scheme: dark) { label.check input { background: #3c3c44; } }
 label.check input::after { content: ""; width: 6px; height: 11px; border: solid #fff; border-width: 0 2.5px 2.5px 0; transform: rotate(45deg) translate(-1px,-1px); }
 label.check input:checked { background: var(--brand); }
 label.check input:focus-visible { outline: 3px solid var(--brand-soft); outline-offset: 2px; }
@@ -298,7 +298,7 @@ label.check.done span { text-decoration: line-through; color: var(--sub); }
 .enter > .grid > *:nth-child(n+8) { animation-delay: .35s; }
 @keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 /* 디스에이블드: 못 누르는 이유를 버튼 가까이 */
-.btn:disabled { background: rgba(43,33,28,.1); color: rgba(43,33,28,.4); box-shadow: none; cursor: not-allowed; }
+.btn:disabled { background: #e5e8eb; color: #b0b8c1; box-shadow: none; cursor: not-allowed; }
 .why { margin: 0 0 6px; font-size: .82rem; color: var(--sub); text-align: center; }
 @media (min-width: 600px) { .why { text-align: right; } }
 .savebar { flex-direction: column; align-items: stretch; }
@@ -306,10 +306,12 @@ label.check.done span { text-decoration: line-through; color: var(--sub); }
 /* 툴팁: 그래프 점을 누르면 상세 */
 .tip { position: absolute; z-index: 3; pointer-events: none; transform: translate(-50%, calc(-100% - 12px)); white-space: nowrap;
   background: var(--card); color: var(--ink); border-radius: 12px; padding: 8px 12px; font-size: .82rem; line-height: 1.35;
-  box-shadow: 0 6px 20px rgba(43,33,28,.16); }
+  box-shadow: 0 6px 20px rgba(0,0,0,.12); }
 .tip b { font-size: .95rem; }
 .tip .up { color: var(--accent); font-weight: 700; } .tip .down { color: var(--bad); font-weight: 700; }
 .gwrap { position: relative; }
 .g-hit { cursor: pointer; }
 @media (prefers-reduced-motion: reduce) { .enter > *, .enter > .grid > * { animation: none; } }
 @media (prefers-color-scheme: dark) { .btn:disabled { background: rgba(255,255,255,.08); color: rgba(255,255,255,.35); } }
+.help { background: #e8ebee; color: var(--sub2); }
+@media (prefers-color-scheme: dark) { .help { background: #26262c; } }
