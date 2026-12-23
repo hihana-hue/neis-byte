@@ -599,7 +599,7 @@
   }
 
   /* ---------- 선생님: 학생 화면 ---------- */
-  const TABS = [['home', 'HOME'], ['report', '보고서'], ['prog', '진도 기록'], ['task', '과제']];
+  const TABS = [['home', 'HOME'], ['prog', '진도 기록'], ['task', '과제'], ['report', '보고서']];
   function renderTeacherStudent() {
     const v = S.view;
     setTop(v.student.name + ' ' + APP, () => run(null, async () => { const j = await api('home'); S.students = j.students; renderTeacherHome(); }));
@@ -689,6 +689,27 @@
         .then(j => { toast(md(attDate) + (on ? ' 출석 체크했습니다.' : ' 출석을 취소했습니다.')); applyView(j); })
         .catch(err => { cb.checked = !on; cb.disabled = false; if (!err.handled) toast(err.message); });
     };
+  }
+  // 달력 팝업 (날짜 하나 고르기)
+  function pickDate(cur, allow, label, done) {
+    const box = document.createElement('div');
+    box.className = 'modal-back';
+    document.body.appendChild(box);
+    let pick = cur;
+    const close = () => { box.remove(); document.removeEventListener('keydown', key); };
+    const key = e => { if (e.key === 'Escape') close(); };
+    document.addEventListener('keydown', key);
+    const draw = () => {
+      box.innerHTML = `<div class="modal" role="dialog" aria-modal="true" aria-label="${esc(label)}"><h2>${esc(label)}</h2>
+        ${dateBar(S.view, pick, 'pdCal', allow || (() => true), label)}
+        <div class="row modal-foot"><button class="btn ghost" id="pdCancel">취소</button><button class="btn primary" id="pdOk">${md(pick)}로 정하기</button></div></div>`;
+      bindDateBar('pdCal', x => { pick = x; draw(); }, draw);
+      $('pdCancel').onclick = close;
+      $('pdOk').onclick = () => { close(); done(pick); };
+    };
+    box.onclick = e => { if (e.target === box) close(); };
+    calMonth.pdCal = (cur || S.view.today).slice(0, 7);
+    draw();
   }
   // 날짜변경(보강) 팝업: 달력 + 시간
   function openMove(nx) {
@@ -848,13 +869,14 @@
     const byDate = {};
     v.tasks.slice().reverse().forEach(t => { (byDate[t.date] = byDate[t.date] || []).push(t); });
     const dates = Object.keys(byDate);
-    const group = d => `<div class="chapter">${md(d)} 냄${byDate[d][0].due ? ` <span class="muted">→ ${md(byDate[d][0].due)}까지</span>` : ''}</div>` + byDate[d].map(t => S.edit === t.id
-      ? `<div class="task edit-task" data-task="${esc(t.id)}"><div class="row grow"><input type="date" class="text date" data-tdate value="${esc(t.date)}">
-          <input class="text grow" data-ttext value="${esc(t.text)}" maxlength="300"></div>
-          <div class="row tstate"><span class="small muted">검사 결과</span>${['미검사', '완료', '부분', '미완료'].map(x => `<button type="button" class="btn small s-${x} ${t.state === x ? 'on' : ''}" data-ts="${x}">${stateLabel(x)}</button>`).join('')}</div>
-          <div class="row"><button class="btn small primary" data-tsave>저장</button><button class="btn small ghost" data-tdel>삭제</button>
-          <button class="btn small ghost" data-tcancel>취소</button></div></div>`
-      : `<div class="task"><span>${esc(t.text)} ${stateTag(t.state)}</span><button class="btn small" data-topen="${esc(t.id)}">수정</button></div>`).join('');
+    const group = d => `<div class="tday"><span class="tday-chip">${md(d)}</span>${byDate[d][0].due ? `<span class="tday-due">→ ${md(byDate[d][0].due)}까지</span>` : ''}</div><ul class="tlist">` + byDate[d].map(t => S.edit === t.id
+      ? `<li class="task edit-task" data-task="${esc(t.id)}">
+          <input class="text" data-ttext value="${esc(t.text)}" maxlength="300" aria-label="과제 내용">
+          <div class="row tstate">${['미검사', '완료', '부분', '미완료'].map(x => `<button type="button" class="btn small s-${x} ${t.state === x ? 'on' : ''}" data-ts="${x}">${stateLabel(x)}</button>`).join('')}</div>
+          <div class="row"><button type="button" class="btn small" data-tdate>날짜수정${S.editDate && S.editDate !== t.date ? ' · ' + md(S.editDate) : ''}</button><span class="grow"></span>
+          <button class="btn small primary" data-tsave>저장</button><button class="btn small ghost" data-tdel>삭제</button>
+          <button class="btn small ghost" data-tcancel>취소</button></div></li>`
+      : `<li class="task"><span>${esc(t.text)} ${stateTag(t.state)}</span><button class="btn small" data-topen="${esc(t.id)}">수정</button></li>`).join('') + '</ul>';
     // 낸 과제 전체: 수업 8번치씩 한 장, 옆으로 넘기기
     const pages = [];
     for (let i = 0; i < dates.length; i += 8) pages.push(dates.slice(i, i + 8).map(group).join(''));
@@ -862,32 +884,44 @@
     const list = pages.length > 1 ? swipeHTML(pages) : (pages[0] || '');
     const d = S.taskDate = v.today;
     const due = v.taskDue;
+    // 자주 내는 과제: 오늘(최근 수업일) 진도 나간 단원 먼저, 다 끝낸 단원은 연하게
+    const lp = v.lastProgress, seen = {};
+    const chips = (lp.date && lp.date === lastClassDay(v) ? lp.items : [])
+      .filter(x => !seen[x.code] && (seen[x.code] = 1))
+      .map(x => ({text: x.code + ' ' + x.name, unit: true, done: x.done}))
+      .concat(v.recentTaskTexts.map(t => ({text: t})));
     pane().innerHTML = `<section class="card"><div class="card-head"><h2>${subjPre(v)}새 과제</h2>${due ? `<span class="due">${md(due)} 수업까지</span>` : ''}</div>
         <textarea class="text" id="taskText" maxlength="300" placeholder="예) 자이스토리 B 유형 03~05"></textarea>
-        ${v.recentTaskTexts.length ? `<div class="muted small" style="margin:8px 0 4px">자주 내는 과제 (누르면 위 칸에 채워짐)</div>
-          <div class="row">${v.recentTaskTexts.map((t, i) => `<button class="btn small" data-recent="${i}">${esc(t)}</button>`).join('')}</div>` : ''}
+        ${chips.length ? `<div class="muted small" style="margin:8px 0 4px">자주 내는 과제 (누르면 위 칸에 채워짐)</div>
+          <div class="row">${chips.map((c, i) => `<button class="btn small ${c.unit ? 'unit-chip' : ''} ${c.done ? 'done' : ''}" data-recent="${i}">${esc(c.text)}</button>`).join('')}</div>` : ''}
         <div class="row" style="justify-content:flex-end;margin-top:8px"><span class="small muted">${md(d)} 냄${due ? ' · ' + md(due) + '까지' : ''}</span>
           <button class="btn primary" id="addTask">과제 추가</button></div></section>
-      <section class="card" style="margin-top:10px"><div class="card-head"><h2>낸 과제 전체</h2>${dates.length ? `<span class="muted small">${dates.length}회 · 8회씩</span>` : ''}</div>${list || '<p class="muted" style="margin:0">아직 없습니다.</p>'}</section>`;
+      <section class="card" style="margin-top:10px"><div class="card-head"><h2>과제 전체</h2>${dates.length ? `<span class="muted small">${dates.length}회 · 8회씩</span>` : ''}</div>${list || '<p class="muted" style="margin:0">아직 없습니다.</p>'}</section>`;
     const tr = pane().querySelector('.swipe-track');
     if (tr && editPage > 0) tr.scrollLeft = editPage * tr.clientWidth;
-    pane().querySelectorAll('[data-recent]').forEach(b => { b.onclick = () => { $('taskText').value = v.recentTaskTexts[b.dataset.recent]; $('taskText').focus(); }; });
+    pane().querySelectorAll('[data-recent]').forEach(b => { b.onclick = () => { $('taskText').value = chips[b.dataset.recent].text; $('taskText').focus(); }; });
     $('addTask').onclick = () => run($('addTask'), async () => {
       const text = $('taskText').value.trim();
       if (!text) { toast('과제 내용을 적어 주세요.'); return; }
       applyView(await api('addTask', {studentId: S.sid, text: text, date: S.taskDate}));
       toast('과제를 추가했습니다.');
     });
-    pane().querySelectorAll('[data-topen]').forEach(b => { b.onclick = () => { S.edit = b.dataset.topen; paneTask(); }; });
+    pane().querySelectorAll('[data-topen]').forEach(b => { b.onclick = () => { S.edit = b.dataset.topen; S.editDate = ''; paneTask(); }; });
     const ed = pane().querySelector('[data-task]');
     if (ed) {
       const id = ed.dataset.task;
-      ed.querySelector('[data-tcancel]').onclick = () => { S.edit = ''; paneTask(); };
+      ed.querySelector('[data-tcancel]').onclick = () => { S.edit = ''; S.editDate = ''; paneTask(); };
+      const cur = (S.view.tasks.find(t => t.id === id) || {}).date;
+      const txt = ed.querySelector('[data-ttext]');
+      ed.querySelector('[data-tdate]').onclick = () => {
+        const keep = txt.value;
+        pickDate(S.editDate || cur, null, '낸 날짜', x => { S.editDate = x; paneTask(); const t2 = pane().querySelector('[data-ttext]'); if (t2) t2.value = keep; });
+      };
       const orig = (S.view.tasks.find(t => t.id === id) || {}).state;
       let st = orig;
       ed.querySelectorAll('[data-ts]').forEach(b => { b.onclick = () => { st = b.dataset.ts; ed.querySelectorAll('[data-ts]').forEach(x => x.classList.toggle('on', x === b)); }; });
       ed.querySelector('[data-tsave]').onclick = e => run(e.currentTarget, async () => {
-        let j = await api('updateTask', {studentId: S.sid, id: id, date: ed.querySelector('[data-tdate]').value, text: ed.querySelector('[data-ttext]').value});
+        let j = await api('updateTask', {studentId: S.sid, id: id, date: S.editDate || cur, text: txt.value});
         if (st !== orig) j = await api('checkTasks', {studentId: S.sid, items: [{id: id, state: st}]});
         applyView(j);
         toast('과제를 고쳤습니다.');
