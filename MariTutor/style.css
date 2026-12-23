@@ -710,3 +710,31 @@ body.mc .swipe-dots .sw-dot i { border-radius: 0; background: #8b8b8b; }
 body.mc .swipe-dots .sw-dot.on i { border-radius: 0; background: #5d9b3a; }
 body.mc .swipe-dots .sw-arrow { color: #3b2a1a; font-weight: 700; }
 @media (prefers-reduced-motion: reduce) { .swipe-dots .sw-dot i { transition: none; } }
+
+/* ===== 선생님 HOME: 출첵·새 회차·날짜변경 ===== */
+.today { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.cycle-chip { font-size: .8rem; }
+.hero-date-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+label.check.att-chip { gap: 6px; font-size: .9rem; font-weight: 700; }
+label.check.att-chip.off { opacity: .45; }
+label.check.att-chip input:not(:checked)::after, label.check.cycle-chip input:not(:checked)::after { opacity: 0; }
+.move-btn { margin-top: 8px; }
+/* 보고서: 패널 간격은 grid gap 하나로 (과제 카드의 위 여백이 겹치지 않게) */
+.grid > .card.todo, .grid > .card.note { margin-top: 0; }
+
+/* 팝업 */
+.modal-back { position: fixed; inset: 0; z-index: 90; background: rgba(20,30,45,.45); display: grid; place-items: center; padding: 16px; }
+.modal { width: 100%; max-width: 320px; background: var(--card); border-radius: 16px; padding: 16px; box-shadow: 0 10px 30px rgba(0,0,0,.2); }
+.modal h2 { margin: 0 0 2px; }
+.modal .cal { max-width: none; }
+.time-row { display: flex; align-items: center; gap: 6px; margin-top: 10px; }
+.time-row .small { margin-right: 4px; }
+.time-row select.text { width: auto; min-width: 64px; padding: 6px 8px; }
+.modal-foot { justify-content: flex-end; margin-top: 12px; }
+body.mc .modal { border-radius: 0; background: #f4efe4; border: 3px solid #3b2a1a; box-shadow: 6px 6px 0 rgba(30,50,80,.35); }
+body.mc .modal .cal-head .small, body.mc .modal .cal-grid em, body.mc .modal .cal-nav { color: #3b2a1a; }
+body.mc .modal .cal-grid button:disabled { color: rgba(59,42,26,.35); }
+body.mc .today .cycle-chip span { color: #fff; text-shadow: 1px 1px 0 rgba(40,70,110,.4); }
+.btn.primary.small { min-height: 32px; padding: 4px 14px; font-size: .88rem; border-radius: 10px; }
+body.mc .btn.primary.small { border-radius: 0; }
+.modal-foot .btn.primary { min-height: 40px; padding: 6px 16px; font-size: .95rem; }

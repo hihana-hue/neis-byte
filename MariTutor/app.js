@@ -248,7 +248,8 @@
   }
 
   // HOME: [책 | 다음 수업] 같은 크기 두 칸 → 이번 과제(학생은 체크박스) → 지난 수업내용
-  function homeHTML(v, mine, teacherMid) {
+  function homeHTML(v, mine, teacherMid, ex) {
+    ex = ex || {};
     const active = v.books.filter(b => b.status !== '완료');
     const book = (active.length ? active : v.books)[0];
     const dd = v.next ? Math.round((new Date(v.next.date + 'T00:00:00') - new Date(v.today + 'T00:00:00')) / 864e5) : null;
@@ -256,13 +257,14 @@
     const hero = `<section class="hero">
       <div class="hero-main">
         <div class="hero-label">${dd === 0 ? '오늘 수업' : '다음 수업'}</div>
-        ${v.next ? `<div class="hero-date">${md(v.next.date)}</div>
+        ${v.next ? `<div class="hero-date-row"><div class="hero-date">${md(v.next.date)}</div>${ex.dateSide || ''}</div>
           <div class="hero-when">${esc(v.next.time)}${v.next.end ? '~' + esc(v.next.end) : ''} <span class="hero-dd">${ddText}</span></div>
           ${v.next.memo ? `<div class="hero-memo">${esc(v.next.memo)}</div>` : ''}`
         : '<div class="hero-when">아직 잡히지 않았어요</div>'}
         ${book ? `<div class="hero-book"><span>${esc(book.subject)}</span> ${esc(book.title)}</div>
           <div class="hero-bar"><i style="width:${Math.round((book.rate || 0) * 100)}%"></i></div>
           <div class="hero-rate">진도 <b>${pct(book.rate)}</b></div>` : ''}
+        ${ex.heroBottom || ''}
       </div>
       ${book ? `<div class="hero-cover">${coverHTML(book)}</div>` : ''}
     </section>`;
@@ -279,7 +281,7 @@
     const last = lp.items.length
       ? `<div class="muted small">${md(lp.date)}</div>${lessonHTML(lp.items, true)}`
       : '<div class="muted">아직 기록이 없습니다.</div>';
-    return `<div class="today">${longDate(v.today)}</div>
+    return `<div class="today"><span>${longDate(v.today)}</span>${ex.todaySide || ''}</div>
       ${hero}
       ${teacherMid != null ? teacherMid : `<section class="card todo"><div class="card-head"><h2>이번 과제</h2>${ct.items.length ? `<span class="count-pill">${doneN}/${ct.items.length}</span>` : ''}</div>${tasks}</section>`}
       <section class="card note"><h2>지난 수업내용</h2>${last}</section>`;
@@ -620,7 +622,7 @@
     return `<section class="card checkcard"><div class="card-head"><h2>숙제 검사</h2><span class="count-pill">${v.pendingTasks.length}개 남음</span></div>
         ${v.pendingTasks.length ? v.pendingTasks.map(row).join('') : '<p class="muted" style="margin:0">검사할 과제가 없습니다.</p>'}
         <div class="row" style="margin-top:8px"><button class="btn small ghost" id="toggleChecked">${S.showChecked ? '검사한 과제 접기' : '검사한 과제 고치기'}</button>
-          <span class="grow"></span><button class="btn primary" id="saveCheck" ${changed ? '' : 'disabled'}>검사 저장${changed ? ' (' + changed + ')' : ''}</button></div>
+          <span class="grow"></span><button class="btn small primary" id="saveCheck" ${changed ? '' : 'disabled'}>검사 저장${changed ? ' (' + changed + ')' : ''}</button></div>
         ${S.showChecked ? (checked.length ? '<div style="margin-top:6px">' + checked.map(row).join('') + '</div>' : '<p class="muted" style="margin:6px 0 0">없습니다.</p>') : ''}</section>`;
   }
   function bindCheck(root, redraw) {
@@ -641,29 +643,17 @@
   }
   // 선생님 HOME: 다음 수업 → 출석 체크(오늘) → 숙제 검사 → 지난 수업내용
   function paneHome() {
-    const v = S.view, d = v.today;
-    const present = (v.attendedDates || []).indexOf(d) >= 0;
-    const att = v.attendance || {pos: 0, size: 8};
-    const attCard = `<section class="card attcard"><label class="check att-check"><input type="checkbox" id="attToday" ${present ? 'checked' : ''}>
-        <span><b>오늘 출석</b> <span class="muted small">${md(d)} · 이번 회차 ${att.pos}/${att.size}회</span></span></label>
-        <label class="check small-check"><input type="checkbox" id="newCycle" ${v.cycleStart === d ? 'checked' : ''}><span>오늘부터 새 회차</span></label></section>`;
-    const nx = v.next;
-    const move = !nx ? '' : S.moving
-      ? `<section class="card movecard"><h2>수업 날짜 바꾸기 (보강)</h2>
-          <div class="muted small">${md(nx.date)} ${esc(nx.time)} 수업을 옮깁니다</div>
-          <div class="row" style="margin-top:8px"><input type="date" class="text date" id="mvDate" value="${esc(nx.date)}" min="${esc(v.today)}">
-            <input type="time" class="text" id="mvTime" value="${esc(nx.time)}" step="600"></div>
-          <div class="row" style="margin-top:8px;justify-content:flex-end"><button class="btn ghost" id="mvCancel">취소</button><button class="btn primary" id="mvSave">옮기기</button></div></section>`
-      : `<div class="movebar"><button class="btn small" id="mvOpen">수업 날짜 바꾸기</button></div>`;
-    pane().innerHTML = homeHTML(v, false, move + attCard + checkHTML(v));
-    if ($('mvOpen')) $('mvOpen').onclick = () => { S.moving = true; paneHome(); };
-    if ($('mvCancel')) $('mvCancel').onclick = () => { S.moving = false; paneHome(); };
-    if ($('mvSave')) $('mvSave').onclick = () => run($('mvSave'), async () => {
-      const to = $('mvDate').value, time = $('mvTime').value;
-      if (!to) { toast('날짜를 골라 주세요.'); return; }
-      const j = await api('moveClass', {studentId: S.sid, from: nx.date, to: to, time: time});
-      S.moving = false; toast(md(to) + ' ' + time + '로 옮겼습니다.'); applyView(j);
-    });
+    const v = S.view, d = v.today, nx = v.next;
+    // 출첵: 위 패널의 수업 날짜 옆. 그 날이 오늘이거나 지난 날일 때만 체크할 수 있음
+    const canAtt = !nx || nx.date <= d;
+    const attDate = canAtt && nx ? nx.date : d;
+    const present = canAtt && (v.attendedDates || []).indexOf(attDate) >= 0;
+    const dateSide = `<label class="check att-chip ${canAtt ? '' : 'off'}" title="${canAtt ? md(attDate) + ' 출석' : '수업 날에 체크합니다'}">
+        <input type="checkbox" id="attToday" ${present ? 'checked' : ''} ${canAtt ? '' : 'disabled'}><span>출첵</span></label>`;
+    const todaySide = `<label class="check small-check cycle-chip"><input type="checkbox" id="newCycle" ${v.cycleStart === d ? 'checked' : ''}><span>오늘부터 새 회차</span></label>`;
+    const heroBottom = nx ? `<button class="btn small move-btn" id="mvOpen">날짜변경</button>` : '';
+    pane().innerHTML = homeHTML(v, false, checkHTML(v), {dateSide: dateSide, todaySide: todaySide, heroBottom: heroBottom});
+    if ($('mvOpen')) $('mvOpen').onclick = () => openMove(nx);
     bindCheck(pane(), paneHome);
     $('newCycle').onchange = e => {
       const cb = e.currentTarget, on = cb.checked;
@@ -675,11 +665,47 @@
     $('attToday').onchange = e => {
       const cb = e.currentTarget, on = cb.checked;
       cb.disabled = true;
-      api('setAttendance', {studentId: S.sid, date: d, present: on})
-        .then(j => { toast(on ? '출석 체크했습니다.' : '출석을 취소했습니다.'); applyView(j); })
+      api('setAttendance', {studentId: S.sid, date: attDate, present: on})
+        .then(j => { toast(md(attDate) + (on ? ' 출석 체크했습니다.' : ' 출석을 취소했습니다.')); applyView(j); })
         .catch(err => { cb.checked = !on; cb.disabled = false; if (!err.handled) toast(err.message); });
     };
   }
+  // 날짜변경(보강) 팝업: 달력 + 시간
+  function openMove(nx) {
+    const v = S.view;
+    let pick = nx.date, time = nx.time || '';
+    const box = document.createElement('div');
+    box.className = 'modal-back';
+    document.body.appendChild(box);
+    const close = () => { box.remove(); document.removeEventListener('keydown', esc_); };
+    const esc_ = e => { if (e.key === 'Escape') close(); };
+    document.addEventListener('keydown', esc_);
+    const draw = () => {
+      const [h, mi] = (time || '00:00').split(':');
+      box.innerHTML = `<div class="modal" role="dialog" aria-modal="true" aria-label="수업 날짜 변경">
+        <h2>날짜변경</h2>
+        <p class="muted small" style="margin:0 0 8px">${md(nx.date)} ${esc(nx.time)} 수업을 옮깁니다</p>
+        ${dateBar(v, pick, 'mvCal', x => x >= v.today, '바꿀 날짜')}
+        <div class="time-row"><span class="small muted">시간</span>
+          <select class="text" id="mvH">${Array.from({length: 15}, (_, k) => k + 8).map(x => { const t = String(x).padStart(2, '0'); return `<option ${t === h ? 'selected' : ''}>${t}</option>`; }).join('')}</select>
+          <b>:</b>
+          <select class="text" id="mvM">${['00', '10', '20', '30', '40', '50'].map(t => `<option ${t === mi ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
+        <div class="row modal-foot"><button class="btn ghost" id="mvCancel">취소</button><button class="btn primary" id="mvSave">${md(pick)}로 변경</button></div></div>`;
+      const readTime = () => { time = $('mvH').value + ':' + $('mvM').value; };
+      $('mvH').onchange = readTime; $('mvM').onchange = readTime;
+      bindDateBar('mvCal', x => { readTime(); pick = x; draw(); }, () => { readTime(); draw(); });
+      $('mvCancel').onclick = close;
+      $('mvSave').onclick = () => run($('mvSave'), async () => {
+        readTime();
+        const j = await api('moveClass', {studentId: S.sid, from: nx.date, to: pick, time: time});
+        close(); toast(md(pick) + ' ' + time + '로 옮겼습니다.'); applyView(j);
+      });
+    };
+    box.onclick = e => { if (e.target === box) close(); };
+    calMonth.mvCal = pick.slice(0, 7);
+    draw();
+  }
+
 
   // ② 진도 기록
   // 수업 날짜: 작은 달력. 수업한 날(출석 체크한 날)과 오늘, 다음 수업 날만 누를 수 있음.
@@ -689,8 +715,8 @@
     [v.today].concat(v.attendedDates || [], v.next ? [v.next.date] : [], cur ? [cur] : []).forEach(d => { if (d) set[d] = 1; });
     return set;
   }
-  function dateBar(v, cur, id) {
-    const ok = classDays(v, cur);
+  function dateBar(v, cur, id, allow, label) {
+    const ok = allow ? null : classDays(v, cur);
     const ym = calMonth[id] || cur.slice(0, 7);
     calMonth[id] = ym;
     const [y, m] = ym.split('-').map(Number);
@@ -698,9 +724,9 @@
     const pad = n => String(n).padStart(2, '0');
     const cells = Array.from({length: first}, () => '<i></i>').concat(Array.from({length: days}, (_, k) => {
       const d = `${y}-${pad(m)}-${pad(k + 1)}`;
-      return `<button type="button" class="${d === cur ? 'on' : ''}${d === v.today ? ' today' : ''}" data-d="${d}" ${ok[d] ? '' : 'disabled'}>${k + 1}</button>`;
+      return `<button type="button" class="${d === cur ? 'on' : ''}${d === v.today ? ' today' : ''}" data-d="${d}" ${(allow ? allow(d) : ok[d]) ? '' : 'disabled'}>${k + 1}</button>`;
     })).join('');
-    return `<div class="cal" id="${id}"><div class="cal-head"><span class="small muted">수업 날짜 <b>${md(cur)}</b></span>
+    return `<div class="cal" id="${id}"><div class="cal-head"><span class="small muted">${label || '수업 날짜'} <b>${md(cur)}</b></span>
       <span><button type="button" class="cal-nav" data-mv="-1" aria-label="이전 달">‹</button><b>${m}월</b><button type="button" class="cal-nav" data-mv="1" aria-label="다음 달">›</button></span></div>
       <div class="cal-grid">${'일월화수목금토'.split('').map(w => `<em>${w}</em>`).join('')}${cells}</div></div>`;
   }
