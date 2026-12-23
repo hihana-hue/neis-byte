@@ -3,6 +3,7 @@
   'use strict';
   const API = window.TUTOR_API_URL || '';
   const APP = '학습일지';
+  const SKIN = window.TUTOR_SKIN === 'default' ? 'default' : 'minecraft';
   const KEY = {token: 'mt_token', me: 'mt_me', passkey: 'mt_passkey'};
   const $ = id => document.getElementById(id);
   const main = $('main');
@@ -63,8 +64,10 @@
     $('back').hidden = !back;
     $('back').onclick = back || null;
     $('topRight').innerHTML = right || '';
-    // 학생 화면만 마인크래프트 느낌(하늘·잔디 블록)
-    document.body.classList.toggle('mc', !!(S.token && S.me && S.me.role === 'student'));
+    // 스킨: 'minecraft'(하늘·잔디 블록) 또는 'default'(흰색 애플 스타일). config.js 의 TUTOR_SKIN 으로 바꿉니다.
+    const loggedIn = !!(S.token && S.me);
+    document.body.classList.toggle('mc', loggedIn && SKIN === 'minecraft');
+    document.body.classList.toggle('teacher', loggedIn && S.me.role !== 'student');
   }
   function clearLogin() { S.token = ''; S.me = null; save(KEY.token, ''); save(KEY.me, ''); }
 

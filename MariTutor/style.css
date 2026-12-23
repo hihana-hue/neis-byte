@@ -630,8 +630,8 @@ body.mc .hero-bar i, body.mc .bar i {
 }
 
 /* 목차별 진도: 선생님 화면에서만 완료한 단원은 취소선 + 연한 글자 (학생 화면은 원래대로) */
-body:not(.mc) .ucell.done { background: transparent !important; border-color: var(--line) !important; color: var(--sub) !important; opacity: .6; }
-body:not(.mc) .ucell.done b, body:not(.mc) .ucell.done span, body:not(.mc) .ucell.done em { color: inherit !important; text-decoration: line-through; text-decoration-thickness: 1.5px; }
+body.teacher .ucell.done { background: transparent !important; border-color: var(--line) !important; color: var(--sub) !important; opacity: .6; }
+body.teacher .ucell.done b, body.teacher .ucell.done span, body.teacher .ucell.done em { color: inherit !important; text-decoration: line-through; text-decoration-thickness: 1.5px; }
 
 /* 선생님 진도 기록: 단원(고르는 줄)과 메모(입력칸)를 확실히 다르게 */
 .upick { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; background: transparent; border: 0; padding: 10px 2px; font: inherit; font-size: 1rem; color: var(--ink); cursor: pointer; }
@@ -672,3 +672,19 @@ label.check.small-check input { width: 20px; height: 20px; }
 .cal-grid { grid-auto-rows: 30px; align-items: stretch; }
 .cal-grid em { line-height: 30px; }
 label.check.small-check input:not(:checked)::after { opacity: 0; }
+
+/* ===== 마인크래프트 스킨: 선생님 화면 보충 ===== */
+body.mc .student-btn { border-radius: 0 !important; background: #f4efe4 !important; border: 3px solid #3b2a1a !important; box-shadow: 4px 4px 0 rgba(30,50,80,.25) !important; color: var(--ink); }
+body.mc .help, body.mc .help b { color: #24405e; }
+body.mc .text, body.mc textarea.text, body.mc input.text { border-radius: 0; background: #fffdf8; border: 2px solid #8b8b8b; box-shadow: inset 2px 2px 0 #d8d2c4; color: var(--ink); }
+body.mc .text:focus { outline: 2px solid #5d9b3a; outline-offset: 0; }
+body.mc .upick .box { border-radius: 0; border-color: #8b8b8b; }
+body.mc .upick.on .box { background: #5d9b3a; border-color: #3d6b25; }
+body.mc .newlog { border-left-color: #5d9b3a; }
+body.mc .newlog .memo-in { border-radius: 0; }
+body.mc .cal-grid button { border-radius: 0; background: #dfeccf; color: #2f5a1a; }
+body.mc .cal-grid button:disabled { background: transparent; color: rgba(36,64,94,.4); }
+body.mc .cal-grid button.on { background: #5d9b3a; color: #fff; box-shadow: inset 2px 2px 0 #3d6b25; }
+body.mc .cal-head .small, body.mc .cal-grid em, body.mc .cal-nav { color: #24405e; }
+body.mc .why { color: #24405e; }
+body.mc .count, body.mc .badge { border-radius: 0; }
