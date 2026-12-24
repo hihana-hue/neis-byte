@@ -847,17 +847,15 @@
       return head + `<div class="unit" data-code="${esc(u.code)}">
         <div class="uhead"><button class="upick ${pick ? 'on' : ''} ${u.done ? 'udone' : ''}" data-pick aria-pressed="${pick ? 'true' : 'false'}"><i class="box"></i><span class="uname"><b>${esc(u.code)}</b> ${esc(u.name)}</span>${u.done ? ' <span class="tag done heart-only" title="완료한 단원" aria-label="완료한 단원"></span>' : ''}</button>
           ${u.counts ? `<button class="btn small udone-btn ${doneOn ? 'on' : ''}" data-done>단원 완료</button>` : ''}</div>
-        <div class="side">${pick ? `<div class="edit newlog"><label class="lbl">오늘 한 곳</label><input class="text memo-in" data-memo placeholder="예: 유형 1~6, 개념 정리" value="${esc(pick.memo)}" maxlength="200"></div>` : ''}
+        <div class="side">${pick ? `<div class="edit newlog"><label class="lbl">${md(lastClassDay(v))} 한 곳</label><div class="memo-row"><input class="text memo-in" data-memo placeholder="예: 유형 1~6, 개념 정리" value="${esc(pick.memo)}" maxlength="200"><button class="btn small primary" data-usave>저장</button></div></div>` : ''}
           <div class="logs">${logs || (u.counts ? '' : '<span>진도율 제외</span>')}</div></div></div>`;
     }).join('');
-    const picked = Object.keys(S.picks).filter(k => k.indexOf(book.id + '|') === 0);
     S.progDate = lastClassDay(v);
     pane().innerHTML = `${v.books.length > 1 ? `<div class="row" style="margin-bottom:8px">${v.books.map(b =>
         `<button class="btn small ${b.id === book.id ? 'on' : ''}" data-book="${esc(b.id)}">${bookDone(b) ? '✓ ' : ''}${esc(b.title)}</button>`).join('')}</div>` : ''}
       ${classDayLine(v, S.progDate)}
       <section class="card"><h2>${S.me.role !== 'student' && book.subject ? esc(book.subject) + ' · ' : ''}${esc(book.title)} · 진도율 ${pct(rateOfBook(book))}</h2>${units}</section>
-      <div class="savebar">${picked.length ? '' : '<p class="why">수업한 단원을 고르면 저장할 수 있어요</p>'}
-        <button class="btn primary" id="saveProg" ${picked.length ? '' : 'disabled'}>${md(S.progDate)} 진도 저장${picked.length ? ' (' + picked.length + ')' : ''}</button></div>`;
+`;
     pane().querySelectorAll('[data-book]').forEach(b => { b.onclick = () => { S.book = b.dataset.book; paneProgress(); }; });
     pane().querySelectorAll('.unit').forEach(row => {
       const key = book.id + '|' + row.dataset.code;
@@ -869,6 +867,17 @@
       };
       const memo = row.querySelector('[data-memo]');
       if (memo) memo.oninput = () => { S.picks[key].memo = memo.value; };
+      // 단원마다 따로 저장 (입력칸 오른쪽 '저장', 엔터도 저장)
+      const usave = row.querySelector('[data-usave]');
+      const saveOne = () => run(usave, async () => {
+        const p = S.picks[key];
+        const j = await api('saveProgress', {studentId: S.sid, bookId: book.id, date: S.progDate,
+          entries: [{code: row.dataset.code, memo: p.memo, done: p.done}]});
+        delete S.picks[key];
+        toast(md(S.progDate) + ' ' + row.dataset.code + ' 진도를 저장했습니다.'); applyView(j);
+      });
+      if (usave) usave.onclick = saveOne;
+      if (memo) memo.onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); saveOne(); } };
       // 단원 완료: 오늘 고른 단원이면 저장할 때 함께 완료, 안 골랐으면 골라 주면서 완료.
       // 이미 완료된 단원에서 누르면 (한 번 물어본 뒤) 완료를 취소합니다.
       const done = row.querySelector('[data-done]');
@@ -910,12 +919,6 @@
         toast('기록을 고쳤습니다.');
       });
     }
-    $('saveProg').onclick = () => run($('saveProg'), async () => {
-      const entries = picked.map(k => ({code: k.split('|')[1], memo: S.picks[k].memo, done: S.picks[k].done}));
-      const j = await api('saveProgress', {studentId: S.sid, bookId: book.id, date: S.progDate, entries: entries});
-      picked.forEach(k => delete S.picks[k]);
-      toast(md(S.progDate) + ' 진도를 저장했습니다.'); applyView(j);
-    });
   }
 
   // ③ 과제 관리: 새 과제 + 지금까지 낸 과제 전체(고치기·지우기)

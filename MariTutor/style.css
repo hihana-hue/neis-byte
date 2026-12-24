@@ -868,3 +868,8 @@ body.mc .craft i.t11 { background-image: url("data:image/svg+xml,<svg xmlns='htt
 .unit .side { margin-left: 30px; }
 .unit .side .newlog { margin: 0 0 6px; }
 body.mc .unit .udone-btn.on { background: #5d9b3a; color: #fff; }
+.newlog .memo-row { display: flex; gap: 6px; align-items: center; }
+.newlog .memo-row .memo-in { flex: 1; min-width: 0; }
+.newlog .memo-row .btn { flex: none; }
+.unit .edit.newlog { display: block; }
+.unit .newlog .lbl { display: block; margin-bottom: 6px; }
