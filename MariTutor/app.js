@@ -273,6 +273,10 @@
 
   // HOME: [책 | 다음 수업] 같은 크기 두 칸 → 이번 과제(학생은 체크박스) → 지난 수업내용
   // 교재 완료: 수강책 상태가 '완료'이거나 진도율 단원을 모두 끝냈을 때 → 보고서 '완료 교재'로
+  // 진행 중인 단원이 생겼는데 진도율이 0%면 1%로 보이고 막대 첫 칸을 칠함
+  const started = b => b.units.some(u => u.counts && (u.done || u.logs.length));
+  const rateOfBook = b => Math.max(b.rate || 0, started(b) ? 0.01 : 0);
+  const barW = b => { const r = rateOfBook(b); return r >= 0.01 && (b.rate || 0) < 0.06 ? 'max(1%, 16px)' : Math.round(r * 100) + '%'; };
   const bookDone = b => b.status === '완료' || (b.units.some(u => u.counts) && b.rate >= 1);
   const activeBooks = v => v.books.filter(b => !bookDone(b));
   function homeHTML(v, mine, teacherMid, ex) {
@@ -290,8 +294,8 @@
           ${v.next.memo ? `<div class="hero-memo">${esc(v.next.memo)}</div>` : ''}`
         : '<div class="hero-when">아직 잡히지 않았어요</div>'}
         ${books.length ? books.map(b => `<div class="hero-book"><span>교재</span> ${esc(b.title)}</div>
-          <div class="hero-bar"><i style="width:${Math.round((b.rate || 0) * 100)}%"></i></div>
-          <div class="hero-rate">진도 <b>${pct(b.rate)}</b></div>`).join('') : '<div class="hero-book"><span>교재</span></div>'}
+          <div class="hero-bar"><i style="width:${barW(b)}"></i></div>
+          <div class="hero-rate">진도 <b>${pct(rateOfBook(b))}</b></div>`).join('') : '<div class="hero-book"><span>교재</span></div>'}
         ${ex.heroBottom || ''}
       </div>
       ${books.length ? `<div class="hero-cover ${books.length > 1 ? 'multi' : ''}">${books.map(coverHTML).join('')}</div>` : ''}
@@ -375,8 +379,8 @@
         const label = st === 'done' ? '완료' : st === 'doing' ? '진행 중' : '시작 전';
         return `<div class="ucell ${st}" title="${esc(u.code + '. ' + u.name + ' · ' + label)}"><b>${esc(u.code)}</b><span>${esc(u.name)}</span><em>${label}</em></div>`;
       }).join('');
-      return `<div class="bar-row"><span><b>${esc(b.title)}</b> <span class="muted small">${esc(b.subject)} · 완료 ${counted.filter(u => u.done).length}/${counted.length}단원</span></span><b>${pct(b.rate)}</b>
-        <div class="bar"><i style="width:${Math.round((b.rate || 0) * 100)}%"></i></div></div><div class="ugrid">${cells}</div>`;
+      return `<div class="bar-row"><span><b>${esc(b.title)}</b> <span class="muted small">${esc(b.subject)} · 완료 ${counted.filter(u => u.done).length}/${counted.length}단원</span></span><b>${pct(rateOfBook(b))}</b>
+        <div class="bar"><i style="width:${barW(b)}"></i></div></div><div class="ugrid">${cells}</div>`;
     }).join('') || '<div class="muted">진행 중인 교재가 없습니다.</div>';
     const month = v.today.slice(0, 7);
     const monthLessons = v.history.filter(h => h.date.slice(0, 7) === month && h.progress.length);
@@ -849,7 +853,7 @@
     pane().innerHTML = `${v.books.length > 1 ? `<div class="row" style="margin-bottom:8px">${v.books.map(b =>
         `<button class="btn small ${b.id === book.id ? 'on' : ''}" data-book="${esc(b.id)}">${bookDone(b) ? '✓ ' : ''}${esc(b.title)}</button>`).join('')}</div>` : ''}
       ${classDayLine(v, S.progDate)}
-      <section class="card"><h2>${S.me.role !== 'student' && book.subject ? esc(book.subject) + ' · ' : ''}${esc(book.title)} · 진도율 ${pct(book.rate)}</h2>${units}</section>
+      <section class="card"><h2>${S.me.role !== 'student' && book.subject ? esc(book.subject) + ' · ' : ''}${esc(book.title)} · 진도율 ${pct(rateOfBook(book))}</h2>${units}</section>
       <div class="savebar">${picked.length ? '' : '<p class="why">수업한 단원을 고르면 저장할 수 있어요</p>'}
         <button class="btn primary" id="saveProg" ${picked.length ? '' : 'disabled'}>${md(S.progDate)} 진도 저장${picked.length ? ' (' + picked.length + ')' : ''}</button></div>`;
     pane().querySelectorAll('[data-book]').forEach(b => { b.onclick = () => { S.book = b.dataset.book; paneProgress(); }; });
