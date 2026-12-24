@@ -272,25 +272,29 @@
   }
 
   // HOME: [책 | 다음 수업] 같은 크기 두 칸 → 이번 과제(학생은 체크박스) → 지난 수업내용
+  // 교재 완료: 수강책 상태가 '완료'이거나 진도율 단원을 모두 끝냈을 때 → 보고서 '완료 교재'로
+  const bookDone = b => b.status === '완료' || (b.units.some(u => u.counts) && b.rate >= 1);
+  const activeBooks = v => v.books.filter(b => !bookDone(b));
   function homeHTML(v, mine, teacherMid, ex) {
     ex = ex || {};
-    const active = v.books.filter(b => b.status !== '완료');
-    const book = (active.length ? active : v.books)[0];
+    // 진행 중인 교재가 여러 권이면 위 패널에 차례로, 지정 전이면 교재 칸은 비움
+    const books = activeBooks(v);
+    const book = books[0];
     const dd = v.next ? Math.round((new Date(v.next.date + 'T00:00:00') - new Date(v.today + 'T00:00:00')) / 864e5) : null;
     const ddText = dd === null ? '' : dd === 0 ? 'D-DAY' : 'D-' + dd;
     const hero = `<section class="hero">
       <div class="hero-main">
-        <div class="hero-label">${book && book.subject ? `<b class="hero-subj">${esc(book.subject)}</b> ` : ''}${ex.round ? `<b class="hero-no ${ex.over ? 'over' : ''}">${ex.round}회</b> ` : ''}${dd === 0 ? '오늘 수업' : '다음 수업'}</div>
+        <div class="hero-label">${subjOf(v) ? `<b class="hero-subj">${esc(subjOf(v))}</b> ` : ''}${ex.round ? `<b class="hero-no ${ex.over ? 'over' : ''}">${ex.round}회</b> ` : ''}${dd === 0 ? '오늘 수업' : '다음 수업'}</div>
         ${v.next ? `<div class="hero-date-row"><div class="hero-date">${md(v.next.date)}</div>${ex.dateSide || ''}</div>
           <div class="hero-when">${esc(v.next.time)}${v.next.end ? '~' + esc(v.next.end) : ''} <span class="hero-dd">${ddText}</span></div>
           ${v.next.memo ? `<div class="hero-memo">${esc(v.next.memo)}</div>` : ''}`
         : '<div class="hero-when">아직 잡히지 않았어요</div>'}
-        ${book ? `<div class="hero-book"><span>교재</span> ${esc(book.title)}</div>
-          <div class="hero-bar"><i style="width:${Math.round((book.rate || 0) * 100)}%"></i></div>
-          <div class="hero-rate">진도 <b>${pct(book.rate)}</b></div>` : ''}
+        ${books.length ? books.map(b => `<div class="hero-book"><span>교재</span> ${esc(b.title)}</div>
+          <div class="hero-bar"><i style="width:${Math.round((b.rate || 0) * 100)}%"></i></div>
+          <div class="hero-rate">진도 <b>${pct(b.rate)}</b></div>`).join('') : '<div class="hero-book"><span>교재</span></div>'}
         ${ex.heroBottom || ''}
       </div>
-      ${book ? `<div class="hero-cover">${coverHTML(book)}</div>` : ''}
+      ${books.length ? `<div class="hero-cover ${books.length > 1 ? 'multi' : ''}">${books.map(coverHTML).join('')}</div>` : ''}
     </section>`;
     const ct = v.currentTasks;
     const item = t => mine
@@ -359,7 +363,12 @@
           <div class="att-dots" aria-hidden="true">${dots}</div></div>
           <div class="chips">${a.cycleDates.map((d, i) => `<span class="chip">${i + 1}회 ${md(d)}</span>`).join('')}</div>`)
       : '<div class="muted">아직 출석 기록이 없습니다.</div>';
-    const units = v.books.map(b => {
+    const doneBooks = v.books.filter(bookDone);
+    const doneHTML = doneBooks.length ? `<section class="card span2 donebooks"><h2>완료 교재</h2>${doneBooks.map(b => {
+      const last = b.units.reduce((m, u) => u.logs.reduce((mm, l) => (l.date > mm ? l.date : mm), m), '');
+      return `<div class="done-book">${coverHTML(b)}<div><b>${esc(b.title)}</b><div class="muted small">${esc(b.subject)}${last ? ' · ' + md(last) + ' 완료' : ''}</div></div></div>`;
+    }).join('')}</section>` : '';
+    const units = activeBooks(v).map(b => {
       const counted = b.units.filter(u => u.counts);
       const cells = counted.map(u => {
         const st = u.done ? 'done' : u.logs.length ? 'doing' : 'todo';
@@ -368,7 +377,7 @@
       }).join('');
       return `<div class="bar-row"><span><b>${esc(b.title)}</b> <span class="muted small">${esc(b.subject)} · 완료 ${counted.filter(u => u.done).length}/${counted.length}단원</span></span><b>${pct(b.rate)}</b>
         <div class="bar"><i style="width:${Math.round((b.rate || 0) * 100)}%"></i></div></div><div class="ugrid">${cells}</div>`;
-    }).join('') || '<div class="muted">등록된 책이 없습니다.</div>';
+    }).join('') || '<div class="muted">진행 중인 교재가 없습니다.</div>';
     const month = v.today.slice(0, 7);
     const monthLessons = v.history.filter(h => h.date.slice(0, 7) === month && h.progress.length);
     const monthHTML = monthLessons.length
@@ -392,7 +401,7 @@
       <section class="card span2"><h2>${m}월에 한 것</h2>${monthHTML}</section>
       <section class="card span2 ratecard"><div class="card-head"><h2>숙제 완료율</h2>${rateTabs}</div>${rate}</section>
       <section class="card span2 todo"><h2>최근 과제</h2>${tasksHTML}</section>
-      ${gradesHTML(v)}</div>`;
+      ${gradesHTML(v)}${doneHTML}</div>`;
   }
 
   /* ---------- 성적 (첫 로그인 입력 · 보고서 그래프) ---------- */
@@ -808,7 +817,7 @@
     return past.length ? past[past.length - 1] : t;
   }
   // 패널 제목 앞에 과목명 (학생·선생님 공통) (과목이 여러 개인 학생 대비)
-  const subjOf = v => { const a = v.books.filter(b => b.status !== '완료'); const b = (a.length ? a : v.books)[0]; return b ? b.subject : ''; };
+  const subjOf = v => Array.from(new Set(activeBooks(v).map(b => b.subject).filter(Boolean))).join('·');
   const subjPre = v => subjOf(v) ? esc(subjOf(v)) + ' · ' : '';
   const classDayLine = (v, d) => `<div class="classday"><b>${md(d)}</b> ${d === v.today ? '오늘 수업' : '최근 수업'}</div>`;
   function paneProgress() {
@@ -838,7 +847,7 @@
     const picked = Object.keys(S.picks).filter(k => k.indexOf(book.id + '|') === 0);
     S.progDate = lastClassDay(v);
     pane().innerHTML = `${v.books.length > 1 ? `<div class="row" style="margin-bottom:8px">${v.books.map(b =>
-        `<button class="btn small ${b.id === book.id ? 'on' : ''}" data-book="${esc(b.id)}">${esc(b.title)}</button>`).join('')}</div>` : ''}
+        `<button class="btn small ${b.id === book.id ? 'on' : ''}" data-book="${esc(b.id)}">${bookDone(b) ? '✓ ' : ''}${esc(b.title)}</button>`).join('')}</div>` : ''}
       ${classDayLine(v, S.progDate)}
       <section class="card"><h2>${S.me.role !== 'student' && book.subject ? esc(book.subject) + ' · ' : ''}${esc(book.title)} · 진도율 ${pct(book.rate)}</h2>${units}</section>
       <div class="savebar">${picked.length ? '' : '<p class="why">수업한 단원을 고르면 저장할 수 있어요</p>'}
