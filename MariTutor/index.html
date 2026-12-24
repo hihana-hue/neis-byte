@@ -14,7 +14,7 @@
 <link rel="apple-touch-icon" href="./apple-touch-icon.png">
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-<link rel="stylesheet" href="./style.css?v=202612231924">
+<link rel="stylesheet" href="./style.css?v=202612240421">
 </head>
 <body>
 <div class="app" id="app">
@@ -60,7 +60,11 @@
   }
   // 로그인한 뒤 첫 화면을 받는 동안 다시 띄움 (app.js 에서 부름)
   window.splash = {
-    show: function () { t0 = Date.now(); done = false; document.getElementById('splash').classList.remove('out'); },
+    show: function (name) {
+      t0 = Date.now(); done = false;
+      if (name) document.querySelector('#splash .sp-name').textContent = name + '의 학습일지';
+      document.getElementById('splash').classList.remove('out');
+    },
     hide: hide
   };
   var m = document.getElementById('main');
@@ -72,7 +76,7 @@
 })();
 </script>
 
-<script src="./config.js?v=202612231924"></script>
-<script src="./app.js?v=202612231924"></script>
+<script src="./config.js?v=202612240421"></script>
+<script src="./app.js?v=202612240421"></script>
 </body>
 </html>

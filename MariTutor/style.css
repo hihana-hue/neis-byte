@@ -830,3 +830,10 @@ body.mc .chapter .ch-done { border-radius: 0; background: #5d9b3a; }
 .ava { width: 1.15em; height: 1.15em; margin-right: .3em; vertical-align: -0.15em; image-rendering: pixelated; }
 .student-btn b { display: inline-flex; align-items: center; }
 #title .ava { filter: drop-shadow(1px 1px 0 rgba(40,70,110,.35)); }
+/* HOME 위 패널: [과목] 2/8회 다음 수업 */
+.hero-subj { display: inline-block; padding: 0 7px; margin-right: 2px; background: var(--em3); color: var(--em); border-radius: 6px; font-weight: 800; }
+body.mc .hero-subj { border-radius: 0; background: #5d9b3a; color: #fff; }
+.hero-no { font-weight: 800; color: var(--ink); }
+.hero-no.over { color: #c0392b; }
+.hero-date-row .move-btn { margin-top: 0; }
+.hero-main > label.att-chip { margin-top: 8px; }

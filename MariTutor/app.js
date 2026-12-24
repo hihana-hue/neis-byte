@@ -184,7 +184,7 @@
     if (!S.token) return renderLogin();
     if (!unlocked && S.me && S.me.role === 'teacher' && load(KEY.passkey)) return renderLock();
     main.innerHTML = '<p class="muted center pad">불러오는 중…</p>';
-    if (window.splash) window.splash.show();
+    if (window.splash) window.splash.show(S.me && S.me.name);  // 로딩 화면에 'OOO의 학습일지'
     try {
       const j = await api('home');
       S.me = j.me; save(KEY.me, JSON.stringify(j.me));
@@ -278,12 +278,12 @@
     const ddText = dd === null ? '' : dd === 0 ? 'D-DAY' : 'D-' + dd;
     const hero = `<section class="hero">
       <div class="hero-main">
-        <div class="hero-label">${ex.round ? `<b class="hero-round ${ex.over ? 'over' : ''}">${ex.round}</b> ` : ''}${dd === 0 ? '오늘 수업' : '다음 수업'}</div>
+        <div class="hero-label">${book && book.subject ? `<b class="hero-subj">${esc(book.subject)}</b> ` : ''}${ex.round ? `<b class="hero-no ${ex.over ? 'over' : ''}">${ex.round}회</b> ` : ''}${dd === 0 ? '오늘 수업' : '다음 수업'}</div>
         ${v.next ? `<div class="hero-date-row"><div class="hero-date">${md(v.next.date)}</div>${ex.dateSide || ''}</div>
           <div class="hero-when">${esc(v.next.time)}${v.next.end ? '~' + esc(v.next.end) : ''} <span class="hero-dd">${ddText}</span></div>
           ${v.next.memo ? `<div class="hero-memo">${esc(v.next.memo)}</div>` : ''}`
         : '<div class="hero-when">아직 잡히지 않았어요</div>'}
-        ${book ? `<div class="hero-book"><span>${esc(book.subject)}</span> ${esc(book.title)}</div>
+        ${book ? `<div class="hero-book"><span>교재</span> ${esc(book.title)}</div>
           <div class="hero-bar"><i style="width:${Math.round((book.rate || 0) * 100)}%"></i></div>
           <div class="hero-rate">진도 <b>${pct(book.rate)}</b></div>` : ''}
         ${ex.heroBottom || ''}
@@ -679,10 +679,10 @@
     const canAtt = !nx || nx.date <= d;
     const attDate = canAtt && nx ? nx.date : d;
     const present = canAtt && (v.attendedDates || []).indexOf(attDate) >= 0;
-    const dateSide = `<label class="check att-chip ${canAtt ? '' : 'off'}" title="${canAtt ? md(attDate) + ' 출석' : '수업 날에 체크합니다'}">
+    const heroBottom = `<label class="check att-chip ${canAtt ? '' : 'off'}" title="${canAtt ? md(attDate) + ' 출석' : '수업 날에 체크합니다'}">
         <input type="checkbox" id="attToday" ${present ? 'checked' : ''} ${canAtt ? '' : 'disabled'}><span>출첵</span></label>`;
+    const dateSide = nx ? `<button class="btn small move-btn" id="mvOpen">날짜변경</button>` : '';
     const todaySide = `<label class="check small-check cycle-chip"><input type="checkbox" id="newCycle" ${v.cycleStart === d ? 'checked' : ''}><span>오늘부터 새 회차</span></label>`;
-    const heroBottom = nx ? `<button class="btn small move-btn" id="mvOpen">날짜변경</button>` : '';
     pane().innerHTML = homeHTML(v, false, checkHTML(v), Object.assign({dateSide: dateSide, todaySide: todaySide, heroBottom: heroBottom}, roundOf(v)));
     if ($('mvOpen')) $('mvOpen').onclick = () => openMove(nx);
     bindCheck(pane(), paneHome);
@@ -801,9 +801,9 @@
     const past = (v.attendedDates || []).filter(x => x <= t).sort();
     return past.length ? past[past.length - 1] : t;
   }
-  // 선생님 화면: 패널 제목 앞에 과목명 (과목이 여러 개인 학생 대비)
+  // 패널 제목 앞에 과목명 (학생·선생님 공통) (과목이 여러 개인 학생 대비)
   const subjOf = v => { const a = v.books.filter(b => b.status !== '완료'); const b = (a.length ? a : v.books)[0]; return b ? b.subject : ''; };
-  const subjPre = v => (S.me && S.me.role !== 'student' && subjOf(v)) ? esc(subjOf(v)) + ' · ' : '';
+  const subjPre = v => subjOf(v) ? esc(subjOf(v)) + ' · ' : '';
   const classDayLine = (v, d) => `<div class="classday"><b>${md(d)}</b> ${d === v.today ? '오늘 수업' : '최근 수업'}</div>`;
   function paneProgress() {
     const v = S.view;
