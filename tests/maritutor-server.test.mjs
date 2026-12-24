@@ -233,3 +233,10 @@ console.log('maritutor server ok');
   assert.equal(context.tier_(db, {'학생ID': 'S7', '회차시작일': '2030-01-17'}, 8), 2, '앞 16회 → 금블럭');
   console.log('tier ok');
 }
+
+// 12단계: 앞 출석 88회 이상이면 마지막(네더라이트 블럭 = 11)에 머묾
+{
+  const att = Array.from({length: 120}, (_, i) => ({'학생ID': 'S8', '날짜': '2031-' + String(Math.floor(i / 28) + 1).padStart(2, '0') + '-' + String(i % 28 + 1).padStart(2, '0')}));
+  assert.equal(context.tier_({attend: att}, {'학생ID': 'S8', '회차시작일': '2031-12-01'}, 8), 11);
+  console.log('tier max ok');
+}

@@ -500,7 +500,7 @@ function attendDates_(db, student) {
   return Object.keys(set).sort();
 }
 
-// 출석 보상 단계: 이번 회차 전에 출석한 수 ÷ 8 (8회 = 한 단계). 0 금조각 … 8 네더라이트 블럭, 그 뒤로는 8에 머묾.
+// 출석 보상 단계: 이번 회차 전에 출석한 수 ÷ 8 (8회 = 한 단계). 0 금조각 … 11 네더라이트 블럭(12단계), 그 뒤로는 11에 머묾.
 function tier_(db, student, size) {
   const sid = str_(student['학생ID']);
   const start = date_(student['회차시작일']);
@@ -510,7 +510,7 @@ function tier_(db, student, size) {
     const d = date_(a['날짜']);
     if (str_(a['학생ID']) === sid && d && d < start) set[d] = 1;
   });
-  return Math.min(8, Math.floor(Object.keys(set).length / size));
+  return Math.min(11, Math.floor(Object.keys(set).length / size));
 }
 // 회차: 회차시작일부터 센 출석 수. 8을 넘어도 저절로 1로 돌아가지 않음(9/8) → 선생님이 '오늘부터 새 회차'를 체크하면 1/8.
 function attendance_(dates, size) {

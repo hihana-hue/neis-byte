@@ -59,8 +59,8 @@
     try { await fn(); } catch (e) { if (!e.handled) toast(e.message); } finally { if (btn && btn.isConnected) btn.disabled = false; }
   }
 
-  // 이름 앞 아이콘 = 등급: 지금 모으는 출석 보상 (금조각 → 금주괴 → … → 네더라이트 블럭)
-  const avaSrc = tier => './items/t' + Math.max(0, Math.min(8, tier || 0)) + '.png';
+  // 이름 앞 아이콘 = 등급: 지금 모으는 출석 보상 (금조각 → 금주괴 → 금블럭 → 청금석 → 레드스톤 → 자수정 → 에메랄드 → … → 네더라이트 블럭, 12단계)
+  const avaSrc = tier => './items/t' + Math.max(0, Math.min(11, tier || 0)) + '.png';
   function setTop(title, back, right, tier) {
     // 학생 이름이 들어간 제목이면 앞에 픽셀 학생 아이콘
     $('title').innerHTML = (title !== APP ? `<img class="ava" src="${avaSrc(tier || 0)}" alt="">` : '') + esc(title);
@@ -337,10 +337,11 @@
 
   // 학생 화면 출석: 3×3 칸, 가운데는 돌 블록, 출석하면 금괴가 왼쪽 위부터 시계 방향으로 채워짐 (8회 과정일 때)
   // 출석 보상: 8회(한 회차)를 마칠 때마다 한 단계씩 귀한 재료로
-  const TIERS = ['금조각', '금주괴', '금블럭', '에메랄드', '에메랄드 블럭', '다이아몬드', '다이아몬드 블럭', '네더라이트 주괴', '네더라이트 블럭'];
+  const TIERS = ['금조각', '금주괴', '금블럭', '청금석', '레드스톤', '자수정', '에메랄드', '에메랄드 블럭', '다이아몬드', '다이아몬드 블럭', '네더라이트 주괴', '네더라이트 블럭'];
+  const TOP_TIER = TIERS.length - 1;
   function craftHTML(n, size, tier) {
     if (size !== 8) return '';
-    const item = 't' + Math.max(0, Math.min(8, tier || 0));
+    const item = 't' + Math.max(0, Math.min(TOP_TIER, tier || 0));
     const order = [0, 1, 2, 5, 8, 7, 6, 3];   // 칸 번호(0~8): 왼쪽 위 → 오른쪽 → 아래로 → 왼쪽 → 위로 (시계 방향)
     const cells = Array.from({length: 9}, (_, i) => i === 4 ? 'core' : (order.indexOf(i) < n ? item : ''));
     return `<div class="craft" role="img" aria-label="출석 ${n}/8">${cells.map(c => `<i class="${c}"></i>`).join('')}</div>`;
