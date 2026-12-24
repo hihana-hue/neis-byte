@@ -860,3 +860,11 @@ body.mc .craft i.t11 { background-image: url("data:image/svg+xml,<svg xmlns='htt
 .donebooks .done-book + .done-book { border-top: 1px solid var(--line); }
 .donebooks .cover { width: 40px; height: 56px; flex: none; }
 .donebooks .cover.empty { font-size: .6rem; }
+/* 진도 기록: 단원 한 줄로 길게, 오른쪽 끝에 '단원 완료', 입력칸은 아래로 */
+.unit { display: block; }
+.unit .uhead { display: flex; align-items: center; gap: 8px; }
+.unit .uhead .upick { flex: 1; min-width: 0; }
+.unit .udone-btn { flex: none; white-space: nowrap; }
+.unit .side { margin-left: 30px; }
+.unit .side .newlog { margin: 0 0 6px; }
+body.mc .unit .udone-btn.on { background: #5d9b3a; color: #fff; }

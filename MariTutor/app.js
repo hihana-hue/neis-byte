@@ -837,15 +837,17 @@
       const logs = u.logs.map(l => S.edit === l.id
         ? `<div class="edit" data-log="${esc(l.id)}"><input type="date" class="text date" data-edate value="${esc(l.date)}">
             <input class="text" data-ememo value="${esc(l.memo)}" placeholder="메모 (선택)" maxlength="200">
-            <button class="btn small ${l.done ? 'on' : ''}" data-edone>단원 완료</button>
             <button class="btn small primary" data-esave>저장</button>
-            <button class="btn small ghost" data-ecancel>취소</button></div>`
+            <button class="btn small ghost" data-ecancel>취소</button>
+            <button class="btn small ghost danger" data-edel>삭제</button></div>`
         : `<div class="logrow"><span class="ld">${md(l.date)}</span><span class="lm">${l.memo ? esc(l.memo) : '<i>메모 없음</i>'}</span>
             <button class="btn small ghost icon edit-i" data-open="${esc(l.id)}" title="수정" aria-label="수정">수정</button><button class="btn small ghost danger icon del-i" data-del="${esc(l.id)}" title="삭제" aria-label="삭제">삭제</button></div>`).join('');
+      // 한 줄: [체크] 단원 이름 …… [단원 완료]  /  그 아래: 오늘 한 곳 입력칸, 지난 기록
+      const doneOn = u.done || !!(pick && pick.done);
       return head + `<div class="unit" data-code="${esc(u.code)}">
-        <button class="upick ${pick ? 'on' : ''} ${u.done ? 'udone' : ''}" data-pick aria-pressed="${pick ? 'true' : 'false'}"><i class="box"></i><span class="uname"><b>${esc(u.code)}</b> ${esc(u.name)}</span>${u.done ? ' <span class="tag done heart-only" title="완료한 단원" aria-label="완료한 단원"></span>' : ''}</button>
-        <div class="side">${pick ? `<div class="edit newlog"><label class="lbl">오늘 한 곳</label><input class="text memo-in" data-memo placeholder="예: 유형 1~6, 개념 정리" value="${esc(pick.memo)}" maxlength="200">
-          <button class="btn small ${pick.done ? 'on' : ''}" data-done>단원 완료</button></div>` : ''}
+        <div class="uhead"><button class="upick ${pick ? 'on' : ''} ${u.done ? 'udone' : ''}" data-pick aria-pressed="${pick ? 'true' : 'false'}"><i class="box"></i><span class="uname"><b>${esc(u.code)}</b> ${esc(u.name)}</span>${u.done ? ' <span class="tag done heart-only" title="완료한 단원" aria-label="완료한 단원"></span>' : ''}</button>
+          ${u.counts ? `<button class="btn small udone-btn ${doneOn ? 'on' : ''}" data-done>단원 완료</button>` : ''}</div>
+        <div class="side">${pick ? `<div class="edit newlog"><label class="lbl">오늘 한 곳</label><input class="text memo-in" data-memo placeholder="예: 유형 1~6, 개념 정리" value="${esc(pick.memo)}" maxlength="200"></div>` : ''}
           <div class="logs">${logs || (u.counts ? '' : '<span>진도율 제외</span>')}</div></div></div>`;
     }).join('');
     const picked = Object.keys(S.picks).filter(k => k.indexOf(book.id + '|') === 0);
@@ -867,22 +869,44 @@
       };
       const memo = row.querySelector('[data-memo]');
       if (memo) memo.oninput = () => { S.picks[key].memo = memo.value; };
+      // 단원 완료: 오늘 고른 단원이면 저장할 때 함께 완료, 안 골랐으면 골라 주면서 완료.
+      // 이미 완료된 단원에서 누르면 (한 번 물어본 뒤) 완료를 취소합니다.
       const done = row.querySelector('[data-done]');
-      if (done) done.onclick = () => { S.picks[key].done = !S.picks[key].done; done.classList.toggle('on', S.picks[key].done); };
+      if (done) done.onclick = () => {
+        const u = book.units.find(x => x.code === row.dataset.code);
+        if (u.done) {
+          if (!confirm('이 단원의 완료를 취소할까요?')) return;
+          const l = u.logs.filter(x => x.done).pop();
+          if (!l) return;
+          run(done, async () => {
+            applyView(await api('updateProgress', {studentId: S.sid, id: l.id, date: l.date, memo: l.memo, done: false}));
+            toast('단원 완료를 취소했습니다.');
+          });
+          return;
+        }
+        if (!S.picks[key]) S.picks[key] = {memo: '', done: true}; else S.picks[key].done = !S.picks[key].done;
+        paneProgress();
+      };
     });
     pane().querySelectorAll('[data-open]').forEach(b => { b.onclick = () => { S.edit = b.dataset.open; paneProgress(); }; });
     pane().querySelectorAll('[data-del]').forEach(b => { b.onclick = () => run(b, async () => {
+      if (!confirm('이 진도 기록을 지울까요?')) return;
       applyView(await api('deleteProgress', {studentId: S.sid, id: b.dataset.del}));
       toast('기록을 지웠습니다.');
     }); });
     const ed = pane().querySelector('[data-log]');
     if (ed) {
       const id = ed.dataset.log;
-      ed.querySelector('[data-edone]').onclick = e => e.currentTarget.classList.toggle('on');
+      const log = book.units.reduce((f, u) => f || u.logs.find(l => l.id === id), null) || {};
+      ed.querySelector('[data-edel]').onclick = e => run(e.currentTarget, async () => {
+        if (!confirm('이 진도 기록을 지울까요?')) return;
+        applyView(await api('deleteProgress', {studentId: S.sid, id: id}));
+        S.edit = ''; toast('기록을 지웠습니다.');
+      });
       ed.querySelector('[data-ecancel]').onclick = () => { S.edit = ''; paneProgress(); };
       ed.querySelector('[data-esave]').onclick = e => run(e.currentTarget, async () => {
         applyView(await api('updateProgress', {studentId: S.sid, id: id, date: ed.querySelector('[data-edate]').value,
-          memo: ed.querySelector('[data-ememo]').value, done: ed.querySelector('[data-edone]').classList.contains('on')}));
+          memo: ed.querySelector('[data-ememo]').value, done: !!log.done}));
         toast('기록을 고쳤습니다.');
       });
     }
