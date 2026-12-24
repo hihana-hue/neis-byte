@@ -59,8 +59,8 @@
     try { await fn(); } catch (e) { if (!e.handled) toast(e.message); } finally { if (btn && btn.isConnected) btn.disabled = false; }
   }
 
-  // 이름 앞 아이콘: 아직 회차를 다 못 채웠으면 학생 그림, 8회를 마칠 때마다 얻은 보상(금주괴 → … → 네더라이트 블럭)
-  const avaSrc = tier => tier > 0 ? './items/t' + Math.min(8, tier) + '.png' : './avatar.svg';
+  // 이름 앞 아이콘 = 등급: 지금 모으는 출석 보상 (금조각 → 금주괴 → … → 네더라이트 블럭)
+  const avaSrc = tier => './items/t' + Math.max(0, Math.min(8, tier || 0)) + '.png';
   function setTop(title, back, right, tier) {
     // 학생 이름이 들어간 제목이면 앞에 픽셀 학생 아이콘
     $('title').innerHTML = (title !== APP ? `<img class="ava" src="${avaSrc(tier || 0)}" alt="">` : '') + esc(title);
