@@ -353,7 +353,6 @@
     const attend = a.count
       ? (a.size === 8 && document.body.classList.contains('mc')
         ? `<div class="att-box">${craftHTML(a.pos, a.size, a.tier || 0)}<div class="big">${a.pos}/${a.size}회${firstDay ? `<small class="first-day">최초 수업 ${md(firstDay)}</small>` : ''}</div>
-          <div class="tier-line small">이번 회차 <b>${TIERS[a.tier || 0]}</b>${(a.tier || 0) < 8 ? ` · 다음 회차 ${TIERS[(a.tier || 0) + 1]}` : ''}</div>
           <div class="chips">${a.cycleDates.map((d, i) => `<span class="chip">${i + 1}회 ${md(d)}</span>`).join('')}</div></div>`
         : `<div class="att"><div><div class="big">${a.pos}/${a.size}회${firstDay ? `<small class="first-day">최초 수업 ${md(firstDay)}</small>` : ''}</div></div>
           <div class="att-dots" aria-hidden="true">${dots}</div></div>
