@@ -59,9 +59,11 @@
     try { await fn(); } catch (e) { if (!e.handled) toast(e.message); } finally { if (btn && btn.isConnected) btn.disabled = false; }
   }
 
-  function setTop(title, back, right) {
+  // 이름 앞 아이콘: 아직 회차를 다 못 채웠으면 학생 그림, 8회를 마칠 때마다 얻은 보상(금주괴 → … → 네더라이트 블럭)
+  const avaSrc = tier => tier > 0 ? './items/t' + Math.min(8, tier) + '.png' : './avatar.svg';
+  function setTop(title, back, right, tier) {
     // 학생 이름이 들어간 제목이면 앞에 픽셀 학생 아이콘
-    $('title').innerHTML = (title !== APP ? '<img class="ava" src="./avatar.svg" alt="">' : '') + esc(title);
+    $('title').innerHTML = (title !== APP ? `<img class="ava" src="${avaSrc(tier || 0)}" alt="">` : '') + esc(title);
     document.title = title;
     $('back').hidden = !back;
     $('back').onclick = back || null;
@@ -334,10 +336,13 @@
   }, true);
 
   // 학생 화면 출석: 3×3 칸, 가운데는 돌 블록, 출석하면 금괴가 왼쪽 위부터 시계 방향으로 채워짐 (8회 과정일 때)
-  function craftHTML(n, size) {
+  // 출석 보상: 8회(한 회차)를 마칠 때마다 한 단계씩 귀한 재료로
+  const TIERS = ['금조각', '금주괴', '금블럭', '에메랄드', '에메랄드 블럭', '다이아몬드', '다이아몬드 블럭', '네더라이트 주괴', '네더라이트 블럭'];
+  function craftHTML(n, size, tier) {
     if (size !== 8) return '';
+    const item = 't' + Math.max(0, Math.min(8, tier || 0));
     const order = [0, 1, 2, 5, 8, 7, 6, 3];   // 칸 번호(0~8): 왼쪽 위 → 오른쪽 → 아래로 → 왼쪽 → 위로 (시계 방향)
-    const cells = Array.from({length: 9}, (_, i) => i === 4 ? 'core' : (order.indexOf(i) < n ? 'gold' : ''));
+    const cells = Array.from({length: 9}, (_, i) => i === 4 ? 'core' : (order.indexOf(i) < n ? item : ''));
     return `<div class="craft" role="img" aria-label="출석 ${n}/8">${cells.map(c => `<i class="${c}"></i>`).join('')}</div>`;
   }
   function reportHTML(v) {
@@ -347,7 +352,8 @@
     const dots = Array.from({length: a.size}, (_, i) => `<i class="${i < a.pos ? 'full' : ''}"></i>`).join('');
     const attend = a.count
       ? (a.size === 8 && document.body.classList.contains('mc')
-        ? `<div class="att-box">${craftHTML(a.pos, a.size)}<div class="big">${a.pos}/${a.size}회${firstDay ? `<small class="first-day">최초 수업 ${md(firstDay)}</small>` : ''}</div>
+        ? `<div class="att-box">${craftHTML(a.pos, a.size, a.tier || 0)}<div class="big">${a.pos}/${a.size}회${firstDay ? `<small class="first-day">최초 수업 ${md(firstDay)}</small>` : ''}</div>
+          <div class="tier-line small">이번 회차 <b>${TIERS[a.tier || 0]}</b>${(a.tier || 0) < 8 ? ` · 다음 회차 ${TIERS[(a.tier || 0) + 1]}` : ''}</div>
           <div class="chips">${a.cycleDates.map((d, i) => `<span class="chip">${i + 1}회 ${md(d)}</span>`).join('')}</div></div>`
         : `<div class="att"><div><div class="big">${a.pos}/${a.size}회${firstDay ? `<small class="first-day">최초 수업 ${md(firstDay)}</small>` : ''}</div></div>
           <div class="att-dots" aria-hidden="true">${dots}</div></div>
@@ -393,7 +399,7 @@
   // 학생이 처음 열 때(또는 선생님이 다시 요청했을 때) 학교·학년·최근 성적을 받습니다.
   function renderGradeForm() {
     const v = S.view;
-    setTop(v.student.name + ' ' + APP, null, '<button class="btn small" id="out">로그아웃</button>');
+    setTop(v.student.name + ' ' + APP, null, '<button class="btn small" id="out">로그아웃</button>', (v.attendance || {}).tier);
     $('out').onclick = logout;
     const F = S.gform || (S.gform = {school: v.student.school || '', year: v.student.grade || '', rows: {}});
     const kinds = v.gradeKinds || {};
@@ -541,7 +547,7 @@
     send(on);
   }
   function renderStudent() {
-    setTop(S.view.student.name + ' ' + APP, null, '<button class="btn small" id="out">로그아웃</button>');
+    setTop(S.view.student.name + ' ' + APP, null, '<button class="btn small" id="out">로그아웃</button>', (S.view.attendance || {}).tier);
     $('out').onclick = logout;
     main.innerHTML = `<nav class="tabs">${[['home', 'HOME'], ['report', '학습 보고서']].map(([k, label]) =>
       `<button class="btn ${S.tab === k ? 'on' : ''}" data-tab="${k}">${label}</button>`).join('')}</nav><div id="pane"></div>`;
@@ -585,7 +591,7 @@
     });
     main.innerHTML = S.students.length
       ? `<div class="students">${S.students.map(s => `<button class="btn student-btn" data-id="${esc(s.id)}">
-          <b><img class="ava" src="./avatar.svg" alt="">${esc(s.name)}</b>
+          <b><img class="ava" src="${avaSrc((s.attendance || {}).tier || 0)}" alt="">${esc(s.name)}</b>
           <span>${[esc(s.grade), s.attendance ? s.attendance.pos + '/' + s.attendance.size + '회' : ''].filter(Boolean).join(' · ') || '&nbsp;'}</span>
           <span>${s.next ? '다음 ' + md(s.next.date) : '다음 수업 없음'}</span>
           <span>${s.pending ? '검사할 과제 ' + s.pending + '개' : '검사할 과제 없음'}</span></button>`).join('')}</div>`
@@ -605,7 +611,7 @@
   const TABS = [['home', 'HOME'], ['prog', '진도 기록'], ['task', '과제'], ['report', '보고서']];
   function renderTeacherStudent() {
     const v = S.view;
-    setTop(v.student.name + ' ' + APP, () => run(null, async () => { const j = await api('home'); S.students = j.students; renderTeacherHome(); }));
+    setTop(v.student.name + ' ' + APP, () => run(null, async () => { const j = await api('home'); S.students = j.students; renderTeacherHome(); }), '', (v.attendance || {}).tier);
     const pending = v.pendingTasks.length;
     main.innerHTML = `<nav class="tabs">${TABS.map(([k, label]) =>
       `<button class="btn ${S.tab === k ? 'on' : ''}" data-tab="${k}">${label}${k === 'home' && pending ? ` <span class="count">${pending}</span>` : ''}</button>`).join('')}</nav>

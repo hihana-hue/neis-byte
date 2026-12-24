@@ -158,7 +158,7 @@ function teacherList_(db) {
     const next = nextClass_(db.schedule, id, today);
     const pending = db.tasks.filter(t => str_(t['학생ID']) === id && taskState_(t) === '미검사').length;
     return {id: id, name: str_(s['이름']), grade: str_(s['학년']), next: next, pending: pending,
-      attendance: attendance_(attendDates_(db, s), 8)};
+      attendance: Object.assign(attendance_(attendDates_(db, s), 8), {tier: tier_(db, s, 8)})};
   });
 }
 
@@ -217,7 +217,7 @@ function studentView_(db, sid) {
   }));
   return {
     student: {id: sid, name: str_(student['이름']), grade: str_(student['학년']), school: str_(student['학교'])},
-    attendance: attendance_(attendDates_(db, student), 8),
+    attendance: Object.assign(attendance_(attendDates_(db, student), 8), {tier: tier_(db, student, 8)}),
     attendedDates: db.attend.filter(a => str_(a['학생ID']) === sid).map(a => date_(a['날짜'])).filter(Boolean).sort(),
     cycleStart: date_(student['회차시작일']),
     // 선생님이 '성적 입력 요청'을 보냈을 때(성적입력요청 = TRUE)만 학생 화면에 입력 화면이 뜹니다.
@@ -500,6 +500,18 @@ function attendDates_(db, student) {
   return Object.keys(set).sort();
 }
 
+// 출석 보상 단계: 이번 회차 전에 출석한 수 ÷ 8 (8회 = 한 단계). 0 금조각 … 8 네더라이트 블럭, 그 뒤로는 8에 머묾.
+function tier_(db, student, size) {
+  const sid = str_(student['학생ID']);
+  const start = date_(student['회차시작일']);
+  if (!start) return 0;
+  const set = {};
+  db.attend.forEach(a => {
+    const d = date_(a['날짜']);
+    if (str_(a['학생ID']) === sid && d && d < start) set[d] = 1;
+  });
+  return Math.min(8, Math.floor(Object.keys(set).length / size));
+}
 // 회차: 회차시작일부터 센 출석 수. 8을 넘어도 저절로 1로 돌아가지 않음(9/8) → 선생님이 '오늘부터 새 회차'를 체크하면 1/8.
 function attendance_(dates, size) {
   const n = dates.length;

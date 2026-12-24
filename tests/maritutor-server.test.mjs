@@ -223,3 +223,13 @@ console.log('maritutor server ok');
   assert.equal(t.due, '2099-01-03', '앞 테스트에서 1/2 수업을 1/3으로 옮김');
   console.log('task due ok');
 }
+
+// 출석 보상 단계: 이번 회차 전 출석 8회마다 한 단계
+{
+  const att = Array.from({length: 17}, (_, i) => ({'학생ID': 'S7', '날짜': '2030-01-' + String(i + 1).padStart(2, '0')}));
+  const db = {attend: att};
+  assert.equal(context.tier_(db, {'학생ID': 'S7', '회차시작일': ''}, 8), 0);
+  assert.equal(context.tier_(db, {'학생ID': 'S7', '회차시작일': '2030-01-09'}, 8), 1, '앞 8회 → 금주괴');
+  assert.equal(context.tier_(db, {'학생ID': 'S7', '회차시작일': '2030-01-17'}, 8), 2, '앞 16회 → 금블럭');
+  console.log('tier ok');
+}
