@@ -31,18 +31,18 @@ function rpLessonRounds(items){
   const fallbackSize=({과학:4,바디PT:5})[kind],anchors=rows.filter(x=>x.roundAnchor&&(!x.category||x.category==='학원'));
   const invalid=anchors.length>1||(anchors.length===1&&(!advances(anchors[0])||!(anchors[0].originalStart||anchors[0].start)));
   const before=anchors.length===1?rows.slice(0,rows.indexOf(anchors[0])).filter(advances).length:0;
-  let used=0,scienceCount=0,scienceAnchor=false;
+  let used=0,scienceCount=0,scienceAnchor=false,periodTotal=null;
   for(const x of rows){
    if(x.category&&x.category!=='학원')continue;
    if(!regular(x)){labels.set(x.id,'클리닉');continue;}
    if(advances(x))used++;
-   if(kind==='과학'){
+   if(kind==='과학'||(!fallbackSize&&rows.some(row=>row.roundAnchor||row.billIndex||row.billTotal))){
     // The checked round anchor, not tuition payment, marks lesson 1 of a new billing period.
     // Each later attended/charged or scheduled regular lesson advances the period counter.
-    if(x.roundAnchor&&advances(x)){scienceAnchor=true;scienceCount=0;}
+    if(x.roundAnchor&&advances(x)){scienceAnchor=true;scienceCount=0;periodTotal=x.billTotal||x.packSize||null;}
     if(scienceAnchor){
      if(advances(x))scienceCount++;
-     const total=Number.isInteger(x.billTotal)&&x.billTotal>0?x.billTotal:null;
+     const total=Number.isInteger(x.billTotal)&&x.billTotal>0?x.billTotal:(kind==='과학'?null:periodTotal);
      if(advances(x))labels.set(x.id,total&&scienceCount<=total?scienceCount+'/'+total:scienceCount+'회');
     }else if(x.billIndex){
      labels.set(x.id,x.billTotal&&x.billIndex<=x.billTotal?x.billIndex+'/'+x.billTotal:x.billIndex+'회');
@@ -54,6 +54,12 @@ function rpLessonRounds(items){
   }
  }
  return labels;
+}
+
+// Preserve clinic identity when a rescheduled lesson has a custom makeup title.
+function rpWidgetLessonTitle(a){
+ const title=rpLessonTitle(a),subtype=a['수업 구분']?.select?.name;
+ return ['클리닉','연습'].includes(subtype)&&/보강/.test(title)&&!/(클리닉|\(클\))/.test(title)?title+' (클)':title;
 }
 
 // Read-only widget credentials are distinct from the dashboard access password.
@@ -111,7 +117,7 @@ async function rpWidgetRoute(request,env,reply){
  const subjectColors=await rpSubjectColors(env);
  const school=sp.filter(p=>['시작전','진행 중','진행 2차','작성 완료'].includes(p.properties['상태']?.status?.name)).map(p=>{const a=p.properties;return {id:p.id,title:text(a['주제']?.title),subjects:(a['과목']?.multi_select||[]).map(x=>x.name),subjectColors:Object.fromEntries((a['과목']?.multi_select||[]).map(x=>[x.name,subjectColors[x.name]||x.color||'default'])),due:a['기한']?.date?.start||null,status:a['상태']?.status?.name};});
  const rounds=rpLessonRounds(ap.map(p=>{const a=p.properties;return {id:p.id,title:rpLessonTitle(a),category:rpCategory(a),...rpCourse(a),kind:rpKind(a),subtype:a['수업 구분']?.select?.name||'수업',start:a['수업일시']?.date?.start||null,originalStart:a['최초 수업일']?.date?.start||null,status:a['출결']?.select?.name||'예정',charge:!!a['회차 차감']?.checkbox,roundAnchor:!!a['회차 기준']?.checkbox};}));
- const academy=ap.filter(p=>(p.properties['출결']?.select?.name||'예정')==='예정').map(p=>{const a=p.properties;return {id:p.id,title:rpLessonTitle(a),category:rpCategory(a),...rpCourse(a),kind:rpKind(a),subtype:a['수업 구분']?.select?.name||'수업',start:a['수업일시']?.date?.start||null,originalStart:a['최초 수업일']?.date?.start||null,status:'예정',round:rounds.get(p.id)||''};});
+ const academy=ap.filter(p=>(p.properties['출결']?.select?.name||'예정')==='예정').map(p=>{const a=p.properties;return {id:p.id,title:rpWidgetLessonTitle(a),category:rpCategory(a),...rpCourse(a),kind:rpKind(a),subtype:a['수업 구분']?.select?.name||'수업',start:a['수업일시']?.date?.start||null,originalStart:a['최초 수업일']?.date?.start||null,status:'예정',round:rounds.get(p.id)||''};});
  return reply({school,academy,student:env.STUDENT||null,academyConnected:!env.STUDENT||!!env.ACADEMY_DATA_SOURCE_ID});
 }
 
