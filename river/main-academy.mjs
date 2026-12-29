@@ -6,7 +6,7 @@ export function createAcademy(api,notify){
  const $=id=>document.getElementById(id),el=(tag,value,cls)=>{const e=document.createElement(tag);e.textContent=value;if(cls)e.className=cls;return e;};
  mountPicker($('academy-kind'),{title:'일정구분 선택'});mountPicker($('academy-type'),{title:'수업 구분 선택'});
  let rows=[],current=null,mode='',busy=false,connected=false,expanded=false,opening=false,connectionEpoch=0;
- const category=x=>x.category||scheduleCategory(x.kind),kindLabel=scheduleKindLabel;
+ const category=x=>x.category||rows.find(row=>row.kind===x.kind&&row.category)?.category||scheduleCategory(x.kind),kindLabel=scheduleKindLabel;
  const name=x=>{if(category(x)!=='학원')return scheduleTitle(x);const subject=kindLabel(x.kind);if(['운동','바디PT'].includes(subject))return '바디PT';return subject+' '+(['클리닉','연습'].includes(x.subtype)?'클리닉':'수업');};
  const categoryFilter=el('select','','personal-filter');categoryFilter.setAttribute('aria-label','개인 일정구분');const allOption=el('option','전체');allOption.value='__all';categoryFilter.append(allOption);$('message').before(categoryFilter);categoryFilter.hidden=true;categoryFilter.onchange=()=>{expanded=false;render();};
  const moreButton=el('button','more...','academy-more');moreButton.type='button';moreButton.hidden=true;moreButton.setAttribute('aria-controls','academy-rows');$('academy-rows').after(moreButton);moreButton.onclick=()=>{expanded=!expanded;render();};
@@ -34,11 +34,11 @@ export function createAcademy(api,notify){
   const select=$('academy-kind'),previous=select.value,filterValue=categoryFilter.value,values=[...new Set((Array.isArray(kinds)?kinds:rows.map(x=>x.kind)).filter(Boolean))];
   select.replaceChildren(...values.map(k=>{const o=el('option',k);o.value=k;return o;}));
   const add=el('option','＋ 새 학원');add.value='__new_academy';select.append(add);
-  select.value=values.includes(previous)?previous:values.includes('약속')?'약속':values.find(k=>scheduleCategory(k)!=='학원')||values[0]||'__new_academy';
+  select.value=values.includes(previous)?previous:values.includes('약속')?'약속':values.find(k=>category({kind:k})!=='학원')||values[0]||'__new_academy';
   const all=el('option','전체');all.value='__all';categoryFilter.replaceChildren(all,...values.map(k=>{const o=el('option',k);o.value=k;return o;}));categoryFilter.value=values.includes(filterValue)?filterValue:'__all';
  }
  const selectedKind=()=>$('academy-kind').value==='__new_academy'?'학원 · '+$('academy-new-kind').value.trim():$('academy-kind').value;
- function configure(){const adding=mode==='add',regular=adding?($('academy-kind').value==='__new_academy'||scheduleCategory(selectedKind())==='학원'):category(current||{kind:'약속'})==='학원';const editable=adding||mode==='next';
+ function configure(){const adding=mode==='add',regular=adding?($('academy-kind').value==='__new_academy'||category({kind:selectedKind()})==='학원'):category(current||{kind:'약속'})==='학원';const editable=adding||mode==='next';
   $('academy-title-field').hidden=!editable||regular;$('academy-title').disabled=$('academy-title-field').hidden;$('academy-title').required=editable&&!regular;
   $('academy-new-kind-field').hidden=!adding||$('academy-kind').value!=='__new_academy';$('academy-new-kind').required=!$('academy-new-kind-field').hidden;$('academy-new-kind').disabled=$('academy-new-kind-field').hidden;
   $('academy-type-field').hidden=!regular||!editable;$('academy-type').disabled=$('academy-type-field').hidden;
@@ -70,9 +70,9 @@ export function createAcademy(api,notify){
  $('academy-form').onsubmit=async e=>{e.preventDefault();if(busy||mode==='status')return;try{
    let start;if(['add','change','next'].includes(mode))start=toStart($('academy-date').value);
    const subtype=$('academy-type').value;
-   const regular=mode==='next'||$('academy-kind').value==='__new_academy'||scheduleCategory(selectedKind())==='학원',title=regular?kindLabel(mode==='next'?current.kind:selectedKind())+' '+subtype:$('academy-title').value.trim();
+   const regular=mode==='next'||$('academy-kind').value==='__new_academy'||category({kind:selectedKind()})==='학원',title=regular?kindLabel(mode==='next'?current.kind:selectedKind())+' '+subtype:$('academy-title').value.trim();
    if(['add','next'].includes(mode)&&!regular&&!title)throw Error('일정명을 입력해 주세요.');if(mode==='add'&&$('academy-kind').value==='__new_academy'&&!$('academy-new-kind').value.trim())throw Error('학원 이름을 입력해 주세요.');
-   const body=mode==='add'?{schemaVersion:3,kind:selectedKind(),title,start,subtype,note:''}:mode==='next'?{schemaVersion:3,action:'attendanceNext',nextStart:start,nextSubtype:subtype,title,updated:current.updated}:mode==='change'?{action:'reschedule',start,updated:current.updated}:{action:'attendance',status:category(current)==='학원'?'결석':'취소',charge:!$('academy-charge-field').hidden&&$('academy-charge').checked,updated:current.updated};
+   const body=mode==='add'?{schemaVersion:3,...(regular?{category:'학원'}:{}),kind:selectedKind(),title,start,subtype,note:''}:mode==='next'?{schemaVersion:3,action:'attendanceNext',nextStart:start,nextSubtype:subtype,title,updated:current.updated}:mode==='change'?{action:'reschedule',start,updated:current.updated}:{action:'attendance',status:category(current)==='학원'?'결석':'취소',charge:!$('academy-charge-field').hidden&&$('academy-charge').checked,updated:current.updated};
    await persist(mode==='add'?'/academy':'/academy/'+encodeURIComponent(current.id),body,()=>{$('academy-dialog').close();notify('노션에 저장했어요.');});
   }catch(err){$('academy-error').textContent=err.message;}
  };

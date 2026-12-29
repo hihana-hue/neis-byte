@@ -30,4 +30,12 @@ const sample=(id,kind,subtype,title)=>({id,kind,category:'학원',subtype,title,
 await controller.load({items:[sample('one','과학','수업','7일 보강'),sample('two','과학','클리닉','보충'),sample('three','운동','수업','7일 보강'),sample('four','바디PT','클리닉','PT 연습')],kinds:['과학','운동','바디PT']});
 assert.deepEqual([...document.querySelectorAll('.academy-line strong')].map(x=>x.textContent),['과학 수업','과학 클리닉','바디PT','바디PT']);
 assert.ok(!$('academy-rows').textContent.includes('7일 보강'));assert.match($('academy-rows').textContent,/원 수업/);assert.equal(document.querySelectorAll('.academy-line small').length,4);
-console.log('PASS actual title, one classification field, no tuition required or written, retained pack size, clinic omission, new academy, successful-save close/completion');dom.window.close();
+console.log('PASS actual title, one classification field, no tuition required or written, retained pack size, clinic omission, new academy, successful-save close/completion');
+
+records=[{id:'dddddddd-dddd-dddd-dddd-dddddddddddd',title:'대수(화)',kind:'수학·대수',category:'학원',subtype:'수업',start:'2027-01-05T09:30:00+09:00',round:'1/8',status:'예정',updated:'v1'}];sourceKinds=['수학·대수'];
+await controller.load({items:records,kinds:sourceKinds});assert.match($('academy-rows').textContent,/1\/8/);
+await $('academy-add').onclick();$('academy-kind').value='수학·대수';$('academy-kind').onchange();assert.equal($('academy-title-field').hidden,true);assert.equal($('academy-type-field').hidden,false);
+$('academy-type').value='수업';$('academy-date').value='2027-01-07T09:30';await $('academy-form').onsubmit({preventDefault(){}});assert.equal(writes.at(-1).category,'학원');assert.equal(writes.at(-1).kind,'수학·대수');assert.equal(writes.at(-1).subtype,'수업');
+console.log('PASS renamed course offers lesson registration and sends persistent lesson identity');
+
+dom.window.close();

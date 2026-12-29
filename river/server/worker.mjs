@@ -14,7 +14,14 @@ function rpWriteNames(value,names){
 }
 function rpKind(a){return (a['일정구분']||a['과목·모임명']||a['학원'])?.select?.name||'';}
 function rpKindCategory(kind){const tagged=String(kind).match(/^(학원|교회|약속|기타) · .+$/);if(tagged)return tagged[1];if(['과학','바디PT','운동','수학','국어','영어','학원'].includes(kind))return '학원';if(/^(TEEN|교회)$/i.test(kind))return '교회';return kind==='약속'?'약속':'기타';}
-function rpCategory(a){if(a['일정구분'])return rpKindCategory(rpKind(a));const explicit=a['일정 분류']?.select?.name;if(['학원','교회','약속','기타'].includes(explicit))return explicit;return rpKindCategory(rpKind(a));}
+function rpCategory(a){
+ const kind=rpKind(a),explicit=a['일정 분류']?.select?.name;
+ if(!a['일정구분']&&['학원','교회','약속','기타'].includes(explicit))return explicit;
+ const category=rpKindCategory(kind);
+ // An untagged renamed kind keeps its lesson identity through the stored subtype.
+ if(category==='기타'&&!/^(학원|교회|약속|기타) · /.test(kind)&&['수업','클리닉','연습'].includes(a['수업 구분']?.select?.name))return '학원';
+ return category;
+}
 function rpCourse(a){const size=a['수강 회차']?.number,fee=a['묶음 원비']?.number,billIndex=a['청구 회차']?.number,billTotal=a['청구 총회차']?.number;return {packSize:Number.isInteger(size)&&size>0&&size<=1000?size:null,fee:Number.isInteger(fee)&&fee>=0&&fee<=100000000?fee:null,paid:!!a['원비 납부']?.checkbox,billIndex:Number.isInteger(billIndex)&&billIndex>0?billIndex:null,billTotal:Number.isInteger(billTotal)&&billTotal>0?billTotal:null};}
 function rpCourseProperties(input){return {'수강 회차':{number:input.packSize},'묶음 원비':{number:input.fee},'원비 납부':{checkbox:!!input.paid}};}
 function rpValidCourse(input){return Number.isInteger(input.packSize)&&input.packSize>0&&input.packSize<=1000&&Number.isInteger(input.fee)&&input.fee>=0&&input.fee<=100000000&&typeof input.paid==='boolean';}
@@ -329,7 +336,7 @@ async function rpFetch(request,env){
    if(path==='/academy'&&request.method==='POST'){
     if(typeof input.kind!=='string'||!input.kind.trim()||input.kind.length>100||!validStart(input.start)||typeof input.note!=='string'||input.note.length>1000)return reply({error:'일정구분·날짜·시간을 확인해 주세요.'},400);
     const source=await notion('data_sources/'+ds),merged=!!source.properties?.['일정구분'];
-    const category=merged||[2,3].includes(input.schemaVersion)?rpKindCategory(input.kind):input.category||rpKindCategory(input.kind);
+    const category=input.schemaVersion===3&&input.category?input.category:merged||[2,3].includes(input.schemaVersion)?rpKindCategory(input.kind):input.category||rpKindCategory(input.kind);
     if(!['학원','교회','약속','기타'].includes(category)||input.title!=null&&(typeof input.title!=='string'||input.title.length>200||category!=='학원'&&!input.title.trim())||category!=='학원'&&[2,3].includes(input.schemaVersion)&&!input.title?.trim())return reply({error:'일정명을 입력해 주세요.'},400);
     if(!merged&&![2,3].includes(input.schemaVersion)&&!input.category&&!(source.properties?.['학원']?.select?.options||[]).some(x=>x.name===input.kind))return reply({error:'노션에 등록된 일정구분을 선택해 주세요.'},400);
     const subtype=category==='학원'?input.subtype||'수업':null;
